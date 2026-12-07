@@ -10,6 +10,7 @@ class LotesView(ctk.CTkFrame):
 
         self.lista_id_origenes = []
         self.lista_envases = []  # Para guardar mapeos (id, nombre, capacidad) de la BD
+        self.lote_seleccionado_fecha_inicio = None
 
         # TÍTULO DEL MÓDULO Y BOTONES SUPERIORES
         frame_top = ctk.CTkFrame(self, fg_color="transparent")
@@ -117,8 +118,8 @@ class LotesView(ctk.CTkFrame):
         self.btn_del_pesaje.pack(side="right", fill="x", expand=True, padx=(5, 0))
 
         # --- SECCIÓN INFERIOR: PANEL DE PESTAÑAS (TABS) ---
-        self.tabs = ctk.CTkTabview(self, height=200, command=self._on_tab_change)
-        self.tabs.pack(fill="x", padx=20, pady=(10, 20))
+        self.tabs = ctk.CTkTabview(self, height=320, command=self._on_tab_change)
+        self.tabs.pack(fill="x", padx=20, pady=(10, 15))
 
         self.tab_ingreso = self.tabs.add("1. Cultivo / Ingreso")
         self.tab_procesado = self.tabs.add("2. Procesamiento")
@@ -140,22 +141,49 @@ class LotesView(ctk.CTkFrame):
         self._cargar_combo_origenes()
         self._setear_tiempos_actuales()
 
+    def _setear_defaults_envasado(self):
+        """Precarga fechas, horas y tiempo en conservadora por defecto en la solapa 3. Envasado."""
+        ahora = datetime.now()
+        fecha_hoy_ar = ahora.strftime('%d-%m-%Y')
+        hora_actual = ahora.strftime('%H')
+        minuto_actual = ahora.strftime('%M')
+
+        if hasattr(self, 'ent_fecha_env'):
+            self.ent_fecha_env.delete(0, "end")
+            self.ent_fecha_env.insert(0, fecha_hoy_ar)
+            self.cmb_hora_env.set(hora_actual)
+            self.cmb_min_env.set(minuto_actual)
+
+        f_pesaje_dt = self.lote_seleccionado_fecha_inicio if isinstance(self.lote_seleccionado_fecha_inicio, datetime) else ahora
+        if hasattr(self, 'ent_fecha_pesaje'):
+            self.ent_fecha_pesaje.delete(0, "end")
+            self.ent_fecha_pesaje.insert(0, f_pesaje_dt.strftime('%d-%m-%Y'))
+            self.cmb_hora_pesaje.set(f_pesaje_dt.strftime('%H'))
+            self.cmb_min_pesaje.set(f_pesaje_dt.strftime('%M'))
+
+        if hasattr(self, 'ent_fecha_marchitado'):
+            self.ent_fecha_marchitado.delete(0, "end")
+            self.ent_fecha_marchitado.insert(0, fecha_hoy_ar)
+            self.cmb_hora_marchitado.set(hora_actual)
+            self.cmb_min_marchitado.set(minuto_actual)
+
+        if hasattr(self, 'ent_tiempo_conserva'):
+            tiempo_cons = self._formatear_delta_tiempo(f_pesaje_dt, ahora)
+            self.ent_tiempo_conserva.delete(0, "end")
+            self.ent_tiempo_conserva.insert(0, tiempo_cons)
+
     def _limpiar_formulario_envasado(self):
         """Limpia las entradas del formulario de envasado dejando los valores por defecto."""
         self.ent_num_bolson.delete(0, "end")
         self.ent_kg_bolson.delete(0, "end")
         self.ent_conservadora.delete(0, "end")
         self.ent_responsable.delete(0, "end")
-        
-        ahora = datetime.now()
-        fecha_hoy_ar = ahora.strftime('%d-%m-%Y')
-        hora_actual = ahora.strftime('%H')
-        minuto_actual = ahora.strftime('%M')
-        if hasattr(self, 'ent_fecha_env'):
-            self.ent_fecha_env.delete(0, "end")
-            self.ent_fecha_env.insert(0, fecha_hoy_ar)
-            self.cmb_hora_env.set(hora_actual)
-            self.cmb_min_env.set(minuto_actual)
+        if hasattr(self, 'ent_remito'):
+            self.ent_remito.delete(0, "end")
+        if hasattr(self, 'ent_observaciones'):
+            self.ent_observaciones.delete(0, "end")
+
+        self._setear_defaults_envasado()
 
     def _setear_tiempos_actuales(self):
         ahora = datetime.now()
@@ -173,11 +201,7 @@ class LotesView(ctk.CTkFrame):
         self.cmb_hora_proc.set(hora_actual)
         self.cmb_min_proc.set(minuto_actual)
 
-        if hasattr(self, 'ent_fecha_env'):
-            self.ent_fecha_env.delete(0, "end")
-            self.ent_fecha_env.insert(0, fecha_hoy_ar)
-            self.cmb_hora_env.set(hora_actual)
-            self.cmb_min_env.set(minuto_actual)
+        self._setear_defaults_envasado()
 
     def _convertir_a_sql(self, fecha_ar, hora, minuto):
         try:
@@ -190,6 +214,8 @@ class LotesView(ctk.CTkFrame):
         if not inicio or not fin or not isinstance(inicio, datetime) or not isinstance(fin, datetime):
             return "-"
         diff = fin - inicio
+        if diff.total_seconds() < 0:
+            return "0m"
         dias = diff.days
         horas, residuo = divmod(diff.seconds, 3600)
         minutos, _ = divmod(residuo, 60)
@@ -424,13 +450,15 @@ class LotesView(ctk.CTkFrame):
             ahora = datetime.now()
             f_in_dt = f_inicio if isinstance(f_inicio, datetime) else ahora
             f_pr_dt = f_proc if isinstance(f_proc, datetime) else ahora
+            self.lote_seleccionado_fecha_inicio = f_in_dt
 
             self.ent_lote.delete(0, "end")
             self.ent_lote.insert(0, str(lote))
             
-            # --- NUEVO: Carga automática de Lote MP ---
+            # --- NUEVO: Carga automática de Lote MP y defaults de Envasado ---
             self.ent_lote_mp.delete(0, "end")
             self.ent_lote_mp.insert(0, str(lote))
+            self._setear_defaults_envasado()
             
             self.ent_kgs_ingreso.configure(state="normal")
             self.ent_kgs_ingreso.delete(0, "end")
@@ -548,6 +576,7 @@ class LotesView(ctk.CTkFrame):
                 for item in self.tree_detalle.get_children():
                     self.tree_detalle.delete(item)
 
+                self.lote_seleccionado_fecha_inicio = None
                 self._setear_tiempos_actuales()
                 messagebox.showinfo("Éxito", f"El lote '{lote_num}' ha sido eliminado del sistema.")
             except Exception as e:
@@ -742,66 +771,119 @@ class LotesView(ctk.CTkFrame):
 
     def _crear_formulario_envasado(self):
         frame_inputs = ctk.CTkFrame(self.tab_envasado, fg_color="transparent")
-        frame_inputs.pack(fill="x", padx=10, pady=5)
+        frame_inputs.pack(fill="x", padx=10, pady=(4, 2))
 
-        # Fila 0
-        ctk.CTkLabel(frame_inputs, text="Nº Bolsón:", font=("Arial", 12, "bold")).grid(row=0, column=0, padx=(5, 2), pady=5, sticky="w")
-        self.ent_num_bolson = ctk.CTkEntry(frame_inputs, width=75)
-        self.ent_num_bolson.grid(row=0, column=1, padx=(2, 8), pady=5, sticky="w")
+        # Fila 0: Datos principales + Remito
+        row0 = ctk.CTkFrame(frame_inputs, fg_color="transparent")
+        row0.pack(fill="x", pady=2)
 
-        ctk.CTkLabel(frame_inputs, text="Producto:", font=("Arial", 12, "bold")).grid(row=0, column=2, padx=(5, 2), pady=5, sticky="w")
-        self.cmb_producto_bolson = ctk.CTkComboBox(frame_inputs, values=[], width=140)
-        self.cmb_producto_bolson.grid(row=0, column=3, padx=(2, 8), pady=5, sticky="w")
+        ctk.CTkLabel(row0, text="Nº Bolsón:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_num_bolson = ctk.CTkEntry(row0, width=65, height=28)
+        self.ent_num_bolson.pack(side="left", padx=(2, 8))
 
-        ctk.CTkLabel(frame_inputs, text="Lote MP:", font=("Arial", 12, "bold")).grid(row=0, column=4, padx=(5, 2), pady=5, sticky="w")
-        self.ent_lote_mp = ctk.CTkEntry(frame_inputs, width=90)
-        self.ent_lote_mp.grid(row=0, column=5, padx=(2, 8), pady=5, sticky="w")
+        ctk.CTkLabel(row0, text="Producto:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.cmb_producto_bolson = ctk.CTkComboBox(row0, values=[], width=135, height=28)
+        self.cmb_producto_bolson.pack(side="left", padx=(2, 8))
 
-        ctk.CTkLabel(frame_inputs, text="KG:", font=("Arial", 12, "bold")).grid(row=0, column=6, padx=(5, 2), pady=5, sticky="w")
-        self.ent_kg_bolson = ctk.CTkEntry(frame_inputs, width=75)
-        self.ent_kg_bolson.grid(row=0, column=7, padx=(2, 8), pady=5, sticky="w")
+        ctk.CTkLabel(row0, text="Lote MP:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_lote_mp = ctk.CTkEntry(row0, width=85, height=28)
+        self.ent_lote_mp.pack(side="left", padx=(2, 8))
 
-        ctk.CTkLabel(frame_inputs, text="Turno:", font=("Arial", 12, "bold")).grid(row=0, column=8, padx=(5, 2), pady=5, sticky="w")
-        self.cmb_turno = ctk.CTkComboBox(frame_inputs, values=["DÍA", "NOCHE"], width=95)
-        self.cmb_turno.grid(row=0, column=9, padx=(2, 5), pady=5, sticky="w")
+        ctk.CTkLabel(row0, text="KG:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_kg_bolson = ctk.CTkEntry(row0, width=70, height=28)
+        self.ent_kg_bolson.pack(side="left", padx=(2, 8))
 
-        # Fila 1
-        ctk.CTkLabel(frame_inputs, text="Conservadora:", font=("Arial", 12, "bold")).grid(row=1, column=0, padx=(5, 2), pady=5, sticky="w")
-        self.ent_conservadora = ctk.CTkEntry(frame_inputs, width=75)
-        self.ent_conservadora.grid(row=1, column=1, padx=(2, 8), pady=5, sticky="w")
+        ctk.CTkLabel(row0, text="Turno:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.cmb_turno = ctk.CTkComboBox(row0, values=["DÍA", "NOCHE"], width=85, height=28)
+        self.cmb_turno.pack(side="left", padx=(2, 8))
 
-        ctk.CTkLabel(frame_inputs, text="Responsable:", font=("Arial", 12, "bold")).grid(row=1, column=2, padx=(5, 2), pady=5, sticky="w")
-        self.ent_responsable = ctk.CTkEntry(frame_inputs, width=140)
-        self.ent_responsable.grid(row=1, column=3, padx=(2, 8), pady=5, sticky="w")
+        ctk.CTkLabel(row0, text="Remito:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_remito = ctk.CTkEntry(row0, width=115, height=28, placeholder_text="Nº Comprobante")
+        self.ent_remito.pack(side="left", padx=(2, 4))
 
-        frame_time_env = ctk.CTkFrame(frame_inputs, fg_color="transparent")
-        frame_time_env.grid(row=1, column=4, columnspan=5, padx=(5, 8), pady=5, sticky="w")
+        # Fila 1: Conservadora, Responsable, Tiempo Conservadora y Fecha/Hora Envasado
+        row1 = ctk.CTkFrame(frame_inputs, fg_color="transparent")
+        row1.pack(fill="x", pady=2)
 
-        ctk.CTkLabel(frame_time_env, text="Fecha:", font=("Arial", 12, "bold")).pack(side="left", padx=2)
-        self.ent_fecha_env = ctk.CTkEntry(frame_time_env, width=90, font=("Arial", 12), placeholder_text="DD-MM-YYYY")
-        self.ent_fecha_env.pack(side="left", padx=3)
+        ctk.CTkLabel(row1, text="Conservadora:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_conservadora = ctk.CTkEntry(row1, width=65, height=28)
+        self.ent_conservadora.pack(side="left", padx=(2, 8))
 
-        ctk.CTkLabel(frame_time_env, text="Hora:", font=("Arial", 12, "bold")).pack(side="left", padx=(6, 2))
-        self.cmb_hora_env = ctk.CTkComboBox(frame_time_env, values=self.horas_validas, width=65, state="readonly")
+        ctk.CTkLabel(row1, text="Responsable:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_responsable = ctk.CTkEntry(row1, width=135, height=28)
+        self.ent_responsable.pack(side="left", padx=(2, 8))
+
+        ctk.CTkLabel(row1, text="T. Conserva:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_tiempo_conserva = ctk.CTkEntry(row1, width=95, height=28, placeholder_text="Ej: 1d 2h 30m")
+        self.ent_tiempo_conserva.pack(side="left", padx=(2, 10))
+
+        ctk.CTkLabel(row1, text="F. Envasado:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_fecha_env = ctk.CTkEntry(row1, width=88, height=28, font=("Arial", 12), placeholder_text="DD-MM-YYYY")
+        self.ent_fecha_env.pack(side="left", padx=2)
+
+        ctk.CTkLabel(row1, text="Hora:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
+        self.cmb_hora_env = ctk.CTkComboBox(row1, values=self.horas_validas, width=60, height=28, state="readonly")
         self.cmb_hora_env.pack(side="left", padx=2)
 
-        ctk.CTkLabel(frame_time_env, text="Min:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
-        self.cmb_min_env = ctk.CTkComboBox(frame_time_env, values=self.minutos_validas, width=65, state="readonly")
+        ctk.CTkLabel(row1, text="Min:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
+        self.cmb_min_env = ctk.CTkComboBox(row1, values=self.minutos_validas, width=60, height=28, state="readonly")
         self.cmb_min_env.pack(side="left", padx=2)
 
+        # Fila 2: Fecha/Hora Pesaje y Fecha/Hora Marchitado
+        row2 = ctk.CTkFrame(frame_inputs, fg_color="transparent")
+        row2.pack(fill="x", pady=2)
+
+        ctk.CTkLabel(row2, text="F/H Pesaje:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_fecha_pesaje = ctk.CTkEntry(row2, width=88, height=28, font=("Arial", 12), placeholder_text="DD-MM-YYYY")
+        self.ent_fecha_pesaje.pack(side="left", padx=2)
+
+        ctk.CTkLabel(row2, text="Hora:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
+        self.cmb_hora_pesaje = ctk.CTkComboBox(row2, values=self.horas_validas, width=60, height=28, state="readonly")
+        self.cmb_hora_pesaje.pack(side="left", padx=2)
+
+        ctk.CTkLabel(row2, text="Min:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
+        self.cmb_min_pesaje = ctk.CTkComboBox(row2, values=self.minutos_validas, width=60, height=28, state="readonly")
+        self.cmb_min_pesaje.pack(side="left", padx=(2, 16))
+
+        ctk.CTkLabel(row2, text="F/H Marchitado:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 2))
+        self.ent_fecha_marchitado = ctk.CTkEntry(row2, width=88, height=28, font=("Arial", 12), placeholder_text="DD-MM-YYYY")
+        self.ent_fecha_marchitado.pack(side="left", padx=2)
+
+        ctk.CTkLabel(row2, text="Hora:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
+        self.cmb_hora_marchitado = ctk.CTkComboBox(row2, values=self.horas_validas, width=60, height=28, state="readonly")
+        self.cmb_hora_marchitado.pack(side="left", padx=2)
+
+        ctk.CTkLabel(row2, text="Min:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
+        self.cmb_min_marchitado = ctk.CTkComboBox(row2, values=self.minutos_validas, width=60, height=28, state="readonly")
+        self.cmb_min_marchitado.pack(side="left", padx=2)
+
+        # Fila 3: Trazabilidad / Observaciones + Botón Agregar
+        row3 = ctk.CTkFrame(frame_inputs, fg_color="transparent")
+        row3.pack(fill="x", pady=2)
+
+        ctk.CTkLabel(row3, text="Trazabilidad / Obs.:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 4))
+        self.ent_observaciones = ctk.CTkEntry(row3, height=28, placeholder_text="Datos de trazabilidad / observaciones (máx. 100 caracteres)")
+        self.ent_observaciones.pack(side="left", fill="x", expand=True, padx=(2, 10))
+
         self.btn_agregar_bolson = ctk.CTkButton(
-            frame_inputs, text="➕ Agregar Bolsón", fg_color="#8cb04e", text_color="black", 
-            font=("Arial", 12, "bold"), height=32, command=self._guardar_bolson_individual
+            row3, text="➕ Agregar Bolsón", fg_color="#8cb04e", hover_color="#769641", text_color="black",
+            font=("Arial", 12, "bold"), height=30, width=155, command=self._guardar_bolson_individual
         )
-        self.btn_agregar_bolson.grid(row=1, column=9, padx=5, pady=5, sticky="ew")
+        self.btn_agregar_bolson.pack(side="right", padx=(4, 2))
 
         frame_tabla_bolsones = ctk.CTkFrame(self.tab_envasado, fg_color="transparent")
-        frame_tabla_bolsones.pack(fill="both", expand=True, padx=10, pady=5)
+        frame_tabla_bolsones.pack(fill="both", expand=True, padx=10, pady=(2, 4))
+        frame_tabla_bolsones.rowconfigure(0, weight=1)
+        frame_tabla_bolsones.columnconfigure(0, weight=1)
 
-        cols = ("num", "fecha", "prod", "mp", "cons", "turno", "kg", "resp", "tiempo")
+        cols = (
+            "num", "remito", "fecha", "prod", "mp", "cons", "turno", "kg",
+            "resp", "f_pesaje", "f_marchitado", "t_conserva", "obs", "tiempo"
+        )
         self.tree_bolsones = ttk.Treeview(frame_tabla_bolsones, columns=cols, show="headings", height=5)
         
         self.tree_bolsones.heading("num", text="Nº Bolsón")
+        self.tree_bolsones.heading("remito", text="Remito")
         self.tree_bolsones.heading("fecha", text="Fecha / Hora")
         self.tree_bolsones.heading("prod", text="Producto")
         self.tree_bolsones.heading("mp", text="Lote MP")
@@ -809,19 +891,34 @@ class LotesView(ctk.CTkFrame):
         self.tree_bolsones.heading("turno", text="Turno")
         self.tree_bolsones.heading("kg", text="KGs")
         self.tree_bolsones.heading("resp", text="Responsable")
+        self.tree_bolsones.heading("f_pesaje", text="F/H Pesaje")
+        self.tree_bolsones.heading("f_marchitado", text="F/H Marchitado")
+        self.tree_bolsones.heading("t_conserva", text="T. Conserva")
+        self.tree_bolsones.heading("obs", text="Observaciones")
         self.tree_bolsones.heading("tiempo", text="Tiempo Env.")
 
-        self.tree_bolsones.column("num", anchor="center", width=75)
-        self.tree_bolsones.column("fecha", anchor="center", width=120)
-        self.tree_bolsones.column("prod", anchor="center", width=100)
-        self.tree_bolsones.column("mp", anchor="center", width=80)
-        self.tree_bolsones.column("cons", anchor="center", width=90)
-        self.tree_bolsones.column("turno", anchor="center", width=70)
-        self.tree_bolsones.column("kg", anchor="center", width=70)
-        self.tree_bolsones.column("resp", anchor="center", width=100)
-        self.tree_bolsones.column("tiempo", anchor="center", width=90)
+        self.tree_bolsones.column("num", anchor="center", width=70, stretch=False)
+        self.tree_bolsones.column("remito", anchor="center", width=90, stretch=False)
+        self.tree_bolsones.column("fecha", anchor="center", width=115, stretch=False)
+        self.tree_bolsones.column("prod", anchor="center", width=95, stretch=False)
+        self.tree_bolsones.column("mp", anchor="center", width=75, stretch=False)
+        self.tree_bolsones.column("cons", anchor="center", width=85, stretch=False)
+        self.tree_bolsones.column("turno", anchor="center", width=65, stretch=False)
+        self.tree_bolsones.column("kg", anchor="center", width=65, stretch=False)
+        self.tree_bolsones.column("resp", anchor="center", width=95, stretch=False)
+        self.tree_bolsones.column("f_pesaje", anchor="center", width=115, stretch=False)
+        self.tree_bolsones.column("f_marchitado", anchor="center", width=115, stretch=False)
+        self.tree_bolsones.column("t_conserva", anchor="center", width=90, stretch=False)
+        self.tree_bolsones.column("obs", anchor="w", width=180, stretch=True)
+        self.tree_bolsones.column("tiempo", anchor="center", width=85, stretch=False)
 
-        self.tree_bolsones.pack(side="left", fill="both", expand=True)
+        scroll_y_bol = ttk.Scrollbar(frame_tabla_bolsones, orient="vertical", command=self.tree_bolsones.yview)
+        scroll_x_bol = ttk.Scrollbar(frame_tabla_bolsones, orient="horizontal", command=self.tree_bolsones.xview)
+        self.tree_bolsones.configure(yscrollcommand=scroll_y_bol.set, xscrollcommand=scroll_x_bol.set)
+
+        self.tree_bolsones.grid(row=0, column=0, sticky="nsew")
+        scroll_y_bol.grid(row=0, column=1, sticky="ns")
+        scroll_x_bol.grid(row=1, column=0, sticky="ew")
 
     def _guardar_bolson_individual(self):
         seleccion = self.tree.selection()
@@ -834,45 +931,111 @@ class LotesView(ctk.CTkFrame):
         producto = self.cmb_producto_bolson.get()
         lote_mp = self.ent_lote_mp.get().strip()
         kgs_str = self.ent_kg_bolson.get().strip()
-        conservadora = self.ent_conservadora.get().strip()
+        conservadora_str = self.ent_conservadora.get().strip()
         turno = self.cmb_turno.get()
         responsable = self.ent_responsable.get().strip()
+        remito = self.ent_remito.get().strip()
+        tiempo_conserva = self.ent_tiempo_conserva.get().strip()
+        observaciones = self.ent_observaciones.get().strip()
 
         fecha_usr = self.ent_fecha_env.get().strip()
         h_usr = self.cmb_hora_env.get()
         m_usr = self.cmb_min_env.get()
 
+        fecha_pes_usr = self.ent_fecha_pesaje.get().strip()
+        h_pes_usr = self.cmb_hora_pesaje.get()
+        m_pes_usr = self.cmb_min_pesaje.get()
+
+        fecha_mar_usr = self.ent_fecha_marchitado.get().strip()
+        h_mar_usr = self.cmb_hora_marchitado.get()
+        m_mar_usr = self.cmb_min_marchitado.get()
+
         if not (num_bolson and kgs_str):
             messagebox.showwarning("Datos Faltantes", "Ingrese al menos el número de bolsón y los KGs.")
             return
 
+        if not num_bolson.isdigit():
+            messagebox.showwarning("Datos Inválidos", "El número de bolsón debe ser un número entero.")
+            return
+
         try:
-            kgs = float(kgs_str)
+            kgs = float(kgs_str.replace(",", "."))
         except ValueError:
             messagebox.showwarning("Datos Inválidos", "El peso en KG debe ser un número entero o decimal válido.")
             return
 
-        fecha_sql = self._convertir_a_sql(fecha_usr, h_usr, m_usr)
-        if not fecha_sql:
-            messagebox.showerror("Fecha Inválida", "Verifique que la fecha tenga el formato DD-MM-YYYY válido.")
+        if conservadora_str:
+            if not conservadora_str.isdigit():
+                messagebox.showwarning("Datos Inválidos", "La conservadora debe ser un número entero.")
+                return
+            conservadora = int(conservadora_str)
+        else:
+            conservadora = None
+
+        if len(remito) > 20:
+            messagebox.showwarning("Datos Inválidos", "El número de remito/comprobante no puede superar los 20 caracteres.")
             return
 
+        if len(tiempo_conserva) > 30:
+            messagebox.showwarning("Datos Inválidos", "El tiempo en conservadora no puede superar los 30 caracteres.")
+            return
+
+        if len(observaciones) > 100:
+            messagebox.showwarning("Datos Inválidos", "Las observaciones de trazabilidad no pueden superar los 100 caracteres.")
+            return
+
+        fecha_sql = self._convertir_a_sql(fecha_usr, h_usr, m_usr)
+        if not fecha_sql:
+            messagebox.showerror("Fecha Inválida", "Verifique que la fecha de envasado tenga el formato DD-MM-YYYY válido.")
+            return
+
+        if fecha_pes_usr:
+            fecha_pesaje_sql = self._convertir_a_sql(fecha_pes_usr, h_pes_usr, m_pes_usr)
+            if not fecha_pesaje_sql:
+                messagebox.showerror("Fecha Inválida", "Verifique que la fecha de pesaje tenga el formato DD-MM-YYYY válido.")
+                return
+        else:
+            fecha_pesaje_sql = None
+
+        if fecha_mar_usr:
+            fecha_marchitado_sql = self._convertir_a_sql(fecha_mar_usr, h_mar_usr, m_mar_usr)
+            if not fecha_marchitado_sql:
+                messagebox.showerror("Fecha Inválida", "Verifique que la fecha de marchitado tenga el formato DD-MM-YYYY válido.")
+                return
+        else:
+            fecha_marchitado_sql = None
+
         query = """
-            INSERT INTO bolsones (idlote, num_bolson, fecha_hora, producto, lote_mp, conservadora, turno, kgs, responsable)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO bolsones (
+                idlote, num_bolson, fecha_hora, producto, lote_mp, conservadora,
+                turno, kgs, responsable, remito, fechahorapesaje,
+                fechahoramarchitado, tiempoconserva, observaciones
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
-        self.db.execute_non_query(query, (id_lote, num_bolson, fecha_sql, producto, lote_mp, conservadora, turno, kgs, responsable))
-        self._cargar_bolsones_lote(id_lote)
-        self._recalcular_kilos_envasados(id_lote)
-        self._limpiar_formulario_envasado()
+        try:
+            self.db.execute_non_query(
+                query,
+                (
+                    id_lote, int(num_bolson), fecha_sql, producto, lote_mp, conservadora,
+                    turno, kgs, responsable, remito or None, fecha_pesaje_sql,
+                    fecha_marchitado_sql, tiempo_conserva or None, observaciones or None
+                )
+            )
+            self._cargar_bolsones_lote(id_lote)
+            self._recalcular_kilos_envasados(id_lote)
+            self._limpiar_formulario_envasado()
+        except Exception as e:
+            messagebox.showerror("Error al Guardar", f"No se pudo guardar el bolsón: {str(e)}")
 
     def _cargar_bolsones_lote(self, id_lote):
         for item in self.tree_bolsones.get_children():
             self.tree_bolsones.delete(item)
 
         query = """
-            SELECT b.num_bolson, b.producto, b.lote_mp, b.conservadora, 
-                   b.turno, b.kgs, b.responsable, b.fecha_hora, l.fechaprocesado
+            SELECT b.num_bolson, b.remito, b.producto, b.lote_mp, b.conservadora, 
+                   b.turno, b.kgs, b.responsable, b.fecha_hora, l.fechaprocesado,
+                   b.fechahorapesaje, b.fechahoramarchitado, b.tiempoconserva, b.observaciones
             FROM bolsones b
             JOIN lotes l ON b.idlote = l.id
             WHERE b.idlote = %s 
@@ -881,10 +1044,29 @@ class LotesView(ctk.CTkFrame):
         res = self.db.execute_query(query, (id_lote,))
         if res:
             for fila in res:
-                tiempo_env = self._formatear_delta_tiempo(fila[8], fila[7])
-                f_env = fila[7]
+                tiempo_env = self._formatear_delta_tiempo(fila[9], fila[8])
+                f_env = fila[8]
                 f_env_str = f_env.strftime('%d-%m-%Y %H:%M') if isinstance(f_env, datetime) else str(f_env or '-')
-                valores = (fila[0], f_env_str, fila[1], fila[2], fila[3], fila[4], fila[5], fila[6], tiempo_env)
+                f_pes = fila[10]
+                f_pes_str = f_pes.strftime('%d-%m-%Y %H:%M') if isinstance(f_pes, datetime) else str(f_pes or '-')
+                f_mar = fila[11]
+                f_mar_str = f_mar.strftime('%d-%m-%Y %H:%M') if isinstance(f_mar, datetime) else str(f_mar or '-')
+                valores = (
+                    fila[0],
+                    fila[1] or '-',
+                    f_env_str,
+                    fila[2] or '-',
+                    fila[3] or '-',
+                    fila[4] if fila[4] is not None else '-',
+                    fila[5] or '-',
+                    fila[6],
+                    fila[7] or '-',
+                    f_pes_str,
+                    f_mar_str,
+                    fila[12] or '-',
+                    fila[13] or '-',
+                    tiempo_env
+                )
                 self.tree_bolsones.insert("", "end", values=valores)
 
     def _recalcular_kilos_envasados(self, id_lote):
@@ -895,6 +1077,10 @@ class LotesView(ctk.CTkFrame):
             query_update = "UPDATE lotes SET kgsenv = %s, cantenvases = %s, envasado = 1 WHERE id = %s"
             self.db.execute_non_query(query_update, (total_kgs, total_cant, id_lote))
             self.cargar_lotes_db()
+            for item in self.tree.get_children():
+                if str(self.tree.item(item)["values"][0]) == str(id_lote):
+                    self.tree.selection_set(item)
+                    break
 
     def _exportar_excel_ultimos_lotes(self):
         try:
@@ -960,7 +1146,7 @@ class LotesView(ctk.CTkFrame):
             
             ws.cell(row=current_row, column=1, value=f"LOTE: {lote_num}").font = font_header
             ws.cell(row=current_row, column=1).fill = fill_header
-            ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=6)
+            ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=9)
             current_row += 1
             
             ws.append(["Fecha Inicio:", f_inicio_str, "Kgs Ingreso:", kgs_verde or 0, "Origen:", origen_completo])
@@ -987,14 +1173,23 @@ class LotesView(ctk.CTkFrame):
                     current_row += 1
                 current_row += 1
                 
-            query_bolsones = "SELECT num_bolson, producto, turno, kgs FROM bolsones WHERE idlote = %s ORDER BY num_bolson ASC"
+            query_bolsones = """
+                SELECT num_bolson, remito, producto, turno, kgs,
+                       fechahorapesaje, fechahoramarchitado, tiempoconserva, observaciones
+                FROM bolsones
+                WHERE idlote = %s
+                ORDER BY num_bolson ASC
+            """
             res_bolsones = self.db.execute_query(query_bolsones, (id_lote,))
             if res_bolsones:
                 ws.append(["--- BOLSONES ENVASADOS ---"])
                 ws.cell(row=current_row, column=1).font = font_sub
                 current_row += 1
                 
-                encabezados_b = ["Nº Bolsón", "Producto", "Turno", "Kgs"]
+                encabezados_b = [
+                    "Nº Bolsón", "Remito", "Producto", "Turno", "Kgs",
+                    "F/H Pesaje", "F/H Marchitado", "T. Conserva", "Observaciones"
+                ]
                 ws.append(encabezados_b)
                 for col_idx in range(1, len(encabezados_b) + 1):
                     ws.cell(row=current_row, column=col_idx).font = font_sub
@@ -1002,7 +1197,12 @@ class LotesView(ctk.CTkFrame):
                 current_row += 1
                 
                 for b in res_bolsones:
-                    ws.append([b[0], b[1], b[2], b[3]])
+                    f_pes_str = b[5].strftime('%d-%m-%Y %H:%M') if isinstance(b[5], datetime) else str(b[5] or '-')
+                    f_mar_str = b[6].strftime('%d-%m-%Y %H:%M') if isinstance(b[6], datetime) else str(b[6] or '-')
+                    ws.append([
+                        b[0], b[1] or '-', b[2] or '-', b[3] or '-', b[4] or 0,
+                        f_pes_str, f_mar_str, b[7] or '-', b[8] or '-'
+                    ])
                     current_row += 1
                 current_row += 1
                 
@@ -1168,8 +1368,9 @@ class LotesView(ctk.CTkFrame):
 
         # 3. SECCIÓN BOLSONES
         query_bolsones = """
-            SELECT b.num_bolson, b.producto, b.lote_mp, b.conservadora, 
-                   b.turno, b.kgs, b.responsable, b.fecha_hora, l.fechaprocesado
+            SELECT b.num_bolson, b.remito, b.fecha_hora, b.producto, b.lote_mp, b.conservadora, 
+                   b.turno, b.kgs, b.responsable, b.fechahorapesaje, b.fechahoramarchitado,
+                   b.tiempoconserva, b.observaciones, l.fechaprocesado
             FROM bolsones b
             JOIN lotes l ON b.idlote = l.id
             WHERE b.idlote = %s 
@@ -1177,12 +1378,17 @@ class LotesView(ctk.CTkFrame):
         """
         res_bolsones = self.db.execute_query(query_bolsones, (id_lote,))
 
+        bolsones_header_row = current_row
         ws.cell(row=current_row, column=1, value="2. DETALLE DE BOLSONES ENVASADOS").font = font_sec
         ws.cell(row=current_row, column=1).fill = fill_sec_bolsones
-        ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=8)
+        ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=14)
         current_row += 1
 
-        encabezados_b = ["Nº Bolsón", "Producto", "Lote MP", "Conservadora", "Turno", "KGs", "Responsable", "Tiempo Env."]
+        encabezados_b = [
+            "Nº Bolsón", "Remito", "Fecha / Hora", "Producto", "Lote MP", "Conservadora",
+            "Turno", "KGs", "Responsable", "F/H Pesaje", "F/H Marchitado",
+            "T. Conserva", "Observaciones", "Tiempo Env."
+        ]
         ws.append(encabezados_b)
         for col_idx in range(1, len(encabezados_b) + 1):
             ws.cell(row=current_row, column=col_idx).font = font_sub
@@ -1192,18 +1398,25 @@ class LotesView(ctk.CTkFrame):
         total_bolsones_kgs = 0
         if res_bolsones:
             for b in res_bolsones:
-                tiempo_env = self._formatear_delta_tiempo(b[8], b[7])
-                ws.append([b[0], b[1] or '-', b[2] or '-', b[3] or '-', b[4] or '-', b[5] or 0, b[6] or '-', tiempo_env])
-                total_bolsones_kgs += (b[5] or 0)
+                f_env_str = b[2].strftime('%d-%m-%Y %H:%M') if isinstance(b[2], datetime) else str(b[2] or '-')
+                f_pes_str = b[9].strftime('%d-%m-%Y %H:%M') if isinstance(b[9], datetime) else str(b[9] or '-')
+                f_mar_str = b[10].strftime('%d-%m-%Y %H:%M') if isinstance(b[10], datetime) else str(b[10] or '-')
+                tiempo_env = self._formatear_delta_tiempo(b[13], b[2])
+                ws.append([
+                    b[0], b[1] or '-', f_env_str, b[3] or '-', b[4] or '-',
+                    b[5] if b[5] is not None else '-', b[6] or '-', b[7] or 0,
+                    b[8] or '-', f_pes_str, f_mar_str, b[11] or '-', b[12] or '-', tiempo_env
+                ])
+                total_bolsones_kgs += (b[7] or 0)
                 current_row += 1
             
             # Fila total bolsones
-            ws.append(["TOTAL ENVASADO:", "", "", "", "", total_bolsones_kgs, "", ""])
+            ws.append(["TOTAL ENVASADO:", "", "", "", "", "", "", total_bolsones_kgs, "", "", "", "", "", ""])
             ws.cell(row=current_row, column=1).font = font_bold
-            ws.cell(row=current_row, column=6).font = font_bold
+            ws.cell(row=current_row, column=8).font = font_bold
             current_row += 1
         else:
-            ws.append(["(Sin bolsones envasados)", "", "", "", "", "", "", ""])
+            ws.append(["(Sin bolsones envasados)"] + [""] * 13)
             current_row += 1
 
         # Ajustar ancho de columnas
@@ -1214,7 +1427,7 @@ class LotesView(ctk.CTkFrame):
                 try:
                     if cell.value is not None:
                         val_str = str(cell.value)
-                        if cell.row not in (1, 7) and len(val_str) > max_length:
+                        if cell.row not in (1, 7, bolsones_header_row) and len(val_str) > max_length:
                             max_length = len(val_str)
                 except:
                     pass

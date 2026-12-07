@@ -51,6 +51,8 @@ ARCHIVOS_SISTEMA = [
     "ctacteclientes_view.py",
     "ctacteproveedores_view.py",
     "ctacte_pdf_generator.py",
+    "prestamos_view.py",
+    "prestamos_pdf_generator.py",
     "crear_usuario.py",
     "compilar_sistema.py",
     "lotes_view copy.py",

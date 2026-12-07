@@ -217,7 +217,54 @@ class PesajesView(ctk.CTkFrame):
         )
         self.btn_reimprimir.pack(side="right", padx=5)
 
-        self.tree_historial = ttk.Treeview(self.tab_historial, columns=("id", "fecha", "patente", "remito", "entrada", "salida", "neto", "producto", "estado"), show="headings")
+        # --- BARRA DE FILTROS ---
+        frame_filtros = ctk.CTkFrame(self.tab_historial, fg_color="#f8f9fa", corner_radius=8, border_width=1, border_color="#e2e8f0")
+        frame_filtros.pack(fill="x", pady=(5, 10), padx=2, ipady=6)
+
+        ctk.CTkLabel(frame_filtros, text="Filtrar por Producto:", font=("Arial", 12, "bold"), text_color="#2d3748").pack(side="left", padx=(12, 6))
+        self.cb_filtro_producto = ctk.CTkComboBox(
+            frame_filtros, 
+            values=self._obtener_lista_productos_filtro(), 
+            width=210,
+            command=lambda _: self._cargar_historial_db()
+        )
+        self.cb_filtro_producto.set("Todos los productos")
+        self.cb_filtro_producto.pack(side="left", padx=(0, 15))
+
+        ctk.CTkLabel(frame_filtros, text="Buscar:", font=("Arial", 12, "bold"), text_color="#2d3748").pack(side="left", padx=(0, 6))
+        self.ent_filtro_buscar = ctk.CTkEntry(
+            frame_filtros, 
+            placeholder_text="Patente, remito, chofer...", 
+            width=200
+        )
+        self.ent_filtro_buscar.pack(side="left", padx=(0, 10))
+        self.ent_filtro_buscar.bind("<KeyRelease>", lambda e: self._cargar_historial_db())
+
+        btn_limpiar = ctk.CTkButton(
+            frame_filtros, 
+            text="Limpiar", 
+            width=80, 
+            fg_color="#e2e8f0", 
+            hover_color="#cbd5e0", 
+            text_color="#2d3748", 
+            font=("Arial", 11, "bold"),
+            command=self._limpiar_filtros_historial
+        )
+        btn_limpiar.pack(side="left", padx=5)
+
+        self.lbl_cant_registros = ctk.CTkLabel(
+            frame_filtros, 
+            text="", 
+            font=("Arial", 11, "bold"), 
+            text_color="#4a5568"
+        )
+        self.lbl_cant_registros.pack(side="right", padx=15)
+
+        # --- TABLA CON SCROLLBAR VERTICAL ---
+        frame_tabla = ctk.CTkFrame(self.tab_historial, fg_color="transparent")
+        frame_tabla.pack(fill="both", expand=True, pady=(0, 5))
+
+        self.tree_historial = ttk.Treeview(frame_tabla, columns=("id", "fecha", "patente", "remito", "entrada", "salida", "neto", "producto", "estado"), show="headings")
         self.tree_historial.heading("id", text="Ticket ID")
         self.tree_historial.heading("fecha", text="Fecha Mov.")
         self.tree_historial.heading("patente", text="Patente")
@@ -232,7 +279,12 @@ class PesajesView(ctk.CTkFrame):
             self.tree_historial.column(col, width=95, anchor="center")
         self.tree_historial.column("producto", width=150, anchor="w")
         
-        self.tree_historial.pack(fill="both", expand=True, pady=5)
+        scroll_y = ttk.Scrollbar(frame_tabla, orient="vertical", command=self.tree_historial.yview)
+        self.tree_historial.configure(yscrollcommand=scroll_y.set)
+
+        self.tree_historial.pack(side="left", fill="both", expand=True)
+        scroll_y.pack(side="right", fill="y")
+
         self._cargar_historial_db()
 
     # =================================================================
@@ -249,6 +301,7 @@ class PesajesView(ctk.CTkFrame):
         elif pestaña_activa == "Segunda Pesada":
             self._cargar_pendientes_db()
         elif pestaña_activa == "Pesajes Realizados":
+            self._actualizar_opciones_filtro_productos()
             self._cargar_historial_db()
 
     def _guardar_primer_pesada(self):
@@ -448,11 +501,72 @@ class PesajesView(ctk.CTkFrame):
     def _cargar_historial_db(self):
         for item in self.tree_historial.get_children():
             self.tree_historial.delete(item)
-        query = "SELECT idregistro, fecha, chasis, comprobante, pesoentrada, pesosalida, pesofinal, Producto, IF(anulado=1, 'ANULADO', 'OK') FROM pesajes ORDER BY idregistro DESC LIMIT 100"
-        resultados = self.db.execute_query(query)
-        if resultados:
-            for fila in resultados:
-                self.tree_historial.insert("", "end", values=fila)
+
+        prod_filtro = self.cb_filtro_producto.get().strip() if hasattr(self, "cb_filtro_producto") else "Todos los productos"
+        busqueda = self.ent_filtro_buscar.get().strip() if hasattr(self, "ent_filtro_buscar") else ""
+
+        condiciones = []
+        parametros = []
+
+        if prod_filtro and prod_filtro not in ("Todos los productos", "Todos"):
+            condiciones.append("Producto = %s")
+            parametros.append(prod_filtro)
+
+        if busqueda:
+            condiciones.append("(chasis LIKE %s OR comprobante LIKE %s OR chofer LIKE %s)")
+            pat = f"%{busqueda}%"
+            parametros.extend([pat, pat, pat])
+
+        where_clause = ""
+        if condiciones:
+            where_clause = "WHERE " + " AND ".join(condiciones)
+
+        query = f"""
+            SELECT idregistro, fecha, chasis, comprobante, pesoentrada, pesosalida, pesofinal, Producto, IF(anulado=1, 'ANULADO', 'OK') 
+            FROM pesajes 
+            {where_clause}
+            ORDER BY idregistro DESC 
+            LIMIT 250
+        """
+        try:
+            if parametros:
+                resultados = self.db.execute_query(query, tuple(parametros))
+            else:
+                resultados = self.db.execute_query(query)
+
+            total = 0
+            if resultados:
+                for fila in resultados:
+                    total += 1
+                    fila_lista = list(fila)
+                    if hasattr(fila_lista[1], "strftime"):
+                        fila_lista[1] = fila_lista[1].strftime("%d-%m-%Y %H:%M")
+                    self.tree_historial.insert("", "end", values=fila_lista)
+
+            if hasattr(self, "lbl_cant_registros"):
+                texto_cant = f"{total} pesaje(s)"
+                if prod_filtro not in ("Todos los productos", "Todos"):
+                    texto_cant += f" ({prod_filtro})"
+                self.lbl_cant_registros.configure(text=texto_cant)
+        except Exception as e:
+            print(f"Error al cargar historial con filtros: {e}")
+
+    def _limpiar_filtros_historial(self):
+        if hasattr(self, "cb_filtro_producto"):
+            self.cb_filtro_producto.set("Todos los productos")
+        if hasattr(self, "ent_filtro_buscar"):
+            self.ent_filtro_buscar.delete(0, "end")
+        self._cargar_historial_db()
+
+    def _actualizar_opciones_filtro_productos(self):
+        if hasattr(self, "cb_filtro_producto"):
+            opciones = self._obtener_lista_productos_filtro()
+            seleccion_actual = self.cb_filtro_producto.get()
+            self.cb_filtro_producto.configure(values=opciones)
+            if seleccion_actual in opciones:
+                self.cb_filtro_producto.set(seleccion_actual)
+            else:
+                self.cb_filtro_producto.set("Todos los productos")
 
     def _anular_ticket(self):
         seleccion = self.tree_historial.selection()
@@ -654,6 +768,37 @@ class PesajesView(ctk.CTkFrame):
     # =================================================================
     # POBLADORES DE COMBOBOX COLECTORES DE TUS ABM
     # =================================================================
+    def _obtener_lista_productos_filtro(self):
+        """Retorna la lista de productos para el combo de filtrado en historial"""
+        productos = ["Todos los productos"]
+        try:
+            query = """
+                SELECT DISTINCT Producto FROM (
+                    SELECT Producto FROM productos WHERE Producto IS NOT NULL AND TRIM(Producto) != ''
+                    UNION
+                    SELECT Producto FROM pesajes WHERE Producto IS NOT NULL AND TRIM(Producto) != ''
+                ) AS u_prod
+                ORDER BY Producto ASC
+            """
+            res = self.db.execute_query(query)
+            if res:
+                for f in res:
+                    val = str(f[0]).strip()
+                    if val and val not in productos:
+                        productos.append(val)
+        except Exception as e:
+            print(f"Error al cargar lista de productos para filtro: {e}")
+            try:
+                res = self.db.execute_query("SELECT DISTINCT Producto FROM pesajes WHERE Producto IS NOT NULL AND TRIM(Producto) != '' ORDER BY Producto ASC")
+                if res:
+                    for f in res:
+                        val = str(f[0]).strip()
+                        if val and val not in productos:
+                            productos.append(val)
+            except:
+                pass
+        return productos
+
     def _obtener_lista_productos_activos(self):
         """Trae de manera dinámica la lista de productos con estado activo desde MariaDB"""
         try:

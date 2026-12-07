@@ -15,6 +15,7 @@ from productos_view import ProductosView
 from varios_view import VariosView
 from ctacteclientes_view import CtaCteClientesView
 from ctacteproveedores_view import CtaCteProveedoresView
+from prestamos_view import PrestamosProveedoresView
 from PIL import Image
 import os
 import webbrowser
@@ -107,6 +108,7 @@ class MainView:
             {"texto": "Mov. Combustibles", "icono": "combustible.png"},
             {"texto": "Mov. Insumos", "icono": "insumo.png"},
             {"texto": "Cta. Cte. Prov.", "icono": "usuario.png"},
+            {"texto": "Préstamos Art.", "icono": "producto.png"},
             {"texto": "Cta. Cte. Clientes", "icono": "usuario.png"}
         ]
         
@@ -294,6 +296,8 @@ class MainView:
         elif nombre_modulo in ("Cta. Cte. Prov.", "Cta. Cte."):
             # Instanciamos la vista pasándole el contenedor central y la DB
             self.vista_ctacte_proveedores = CtaCteProveedoresView(self.content_frame, self.db)
+        elif nombre_modulo == "Préstamos Art.":
+            self.vista_prestamos = PrestamosProveedoresView(self.content_frame, self.db)
         else:
             # Mensaje temporal para los módulos que aún no creamos
             self.welcome_label = ctk.CTkLabel(
