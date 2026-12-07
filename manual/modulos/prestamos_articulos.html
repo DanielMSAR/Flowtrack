@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Préstamo de Artículos a Proveedores - Manual FlowTrack</title>
+    <link rel="stylesheet" href="../estile.css">
+</head>
+<body>
+    <header>
+        <h1>Módulo: Préstamo de Artículos a Proveedores</h1>
+        <p>Cuenta corriente de bolsas, ponchadas, bolsones y otros artículos prestados y devueltos</p>
+    </header>
+
+    <div class="container">
+        <a href="../index.html" class="btn-volver">← Volver al Índice</a>
+
+        <h2>1. Descripción General</h2>
+        <p>El módulo <strong>Préstamos Art.</strong> (menú <strong>MOVIMIENTOS ➔ Préstamos Art.</strong>) funciona como una <strong>cuenta corriente de unidades por proveedor y por artículo</strong>. Permite registrar los envases o elementos entregados en préstamo a cada proveedor (por defecto <em>Bolsas</em>, <em>Ponchadas</em> y <em>Bolsones</em>), descontar las cantidades que van devolviendo y consultar en todo momento qué artículos adeuda cada uno.</p>
+
+        <h2>2. Solapas del Módulo</h2>
+
+        <h3>Solapa 1: Cuenta Corriente</h3>
+        <p>Permite consultar el historial completo de entregas y devoluciones de un proveedor y conocer su saldo pendiente exacto por cada artículo.</p>
+        <ol>
+            <li>Busque y seleccione un proveedor utilizando el buscador <strong>Proveedor</strong> y la lista desplegable.</li>
+            <li>En la franja superior verá los <strong>SALDOS PENDIENTES</strong> desglosados por ítem (por ejemplo: <em>Bolsas: 30 | Ponchadas: 10</em>).</li>
+            <li>Opcionalmente, filtre por un artículo específico desde el desplegable <strong>Ítem</strong> o destilde <strong>Ocultar Liquidados</strong> para ver períodos ya cerrados.</li>
+            <li>La grilla detalla cronológicamente cada movimiento con sus columnas <strong>Prestado (+)</strong>, <strong>Devuelto (-)</strong> y el <strong>Saldo Ítem</strong> acumulado en cada fecha.</li>
+        </ol>
+        <p><strong>Botones de acción disponibles:</strong></p>
+        <ul>
+            <li><strong>📋 Saldos Globales:</strong> Abre una ventana con el listado consolidado de <em>todos los proveedores</em> que actualmente tienen artículos pendientes de devolución, con opción de exportar el listado a Excel.</li>
+            <li><strong>🗑️ Anular Mov.:</strong> Permite eliminar un movimiento abierto seleccionado (útil para corregir errores de carga) recalculando los saldos al instante.</li>
+            <li><strong>📊 Excel:</strong> Exporta a una planilla <code>.xlsx</code> el resumen de saldos por ítem y el detalle completo de movimientos del proveedor.</li>
+            <li><strong>🖨️ Imprimir PDF:</strong> Genera un estado de cuenta A4 en PDF con el resumen por ítem, detalle de movimientos y líneas de firma para el proveedor y el responsable de planta.</li>
+            <li><strong>🔒 Cierre Período:</strong> Marca los movimientos actuales como liquidados y genera automáticamente el arrastre de <em>Saldo Anterior</em> para los ítems que mantengan saldo distinto de cero.</li>
+        </ul>
+
+        <h3>Solapa 2: Registrar Préstamo</h3>
+        <p>Se utiliza cuando la empresa entrega artículos en préstamo a un proveedor. Puede cargar uno o varios ítems dentro del mismo comprobante.</p>
+        <ol>
+            <li>Verifique o seleccione el <strong>Proveedor</strong> (si ya eligió uno en la Solapa 1, queda preseleccionado automáticamente).</li>
+            <li>Indique la <strong>Fecha / Hora</strong>, el <strong>N° Comprobante / Remito</strong> y las <strong>Observaciones</strong> (ej. chofer que retira o chacra destino).</li>
+            <li>Seleccione el <strong>Ítem a Prestar</strong>, ingrese la <strong>Cantidad</strong> y presione <strong>➕ Agregar Ítem</strong>. Repita si entrega más de un tipo de artículo en el mismo remito.</li>
+            <li>Presione <strong>💾 Registrar Préstamo</strong> para impactar los movimientos en la cuenta corriente del proveedor.</li>
+        </ol>
+
+        <h3>Solapa 3: Registrar Devolución</h3>
+        <p>Se utiliza para descontar las cantidades que el proveedor devuelve (en forma parcial o total).</p>
+        <ol>
+            <li>Seleccione el <strong>Proveedor</strong>. El recuadro superior mostrará automáticamente la lista de <strong>artículos actualmente adeudados</strong> por ese proveedor.</li>
+            <li>Puede hacer <strong>clic en cualquier fila adeudada</strong> para precargar el ítem y su cantidad pendiente (luego puede editar la cantidad si se trata de una devolución parcial).</li>
+            <li>Junto al selector de ítem se muestra el indicador en vivo <strong>Adeuda: X</strong>. Ingrese la <strong>Cant. Devuelta</strong> y presione <strong>➕ Agregar a Devolución</strong>.</li>
+            <li>Presione <strong>💾 Registrar Devolución</strong> para descontar los artículos del saldo pendiente.</li>
+        </ol>
+
+        <div class="alerta-critica">
+            <strong>⚠️ CONTROL DE DEVOLUCIONES EXCEDIDAS:</strong><br>
+            Si intenta cargar una devolución mayor a la cantidad que el proveedor adeuda de ese ítem, el sistema mostrará una alerta advirtiendo el excedente para evitar errores de carga (permitiendo cancelar o confirmar si corresponde a un ajuste).
+        </div>
+
+        <h3>Solapa 4: Ítems Prestables</h3>
+        <p>Administra el catálogo de artículos que la empresa presta a proveedores (precargado inicialmente con <strong>Bolsas</strong>, <strong>Ponchadas</strong> y <strong>Bolsones</strong>).</p>
+        <ul>
+            <li><strong>Alta / Edición:</strong> Complete <em>Nombre del Ítem</em> y una <em>Descripción</em> opcional, luego presione <strong>GUARDAR ÍTEM</strong>. Haga clic sobre un registro de la grilla derecha para editarlo.</li>
+            <li><strong>Eliminación / Desactivación Segura:</strong> Si el ítem nunca fue utilizado, se elimina de la tabla. Si ya posee movimientos históricos en cuenta corriente, el sistema lo <strong>desactiva</strong> para preservar la integridad del historial.</li>
+        </ul>
+
+        <div class="nota-info">
+            <strong>💡 REGLA DE SALDOS:</strong><br>
+            Cada <strong>Préstamo (+)</strong> suma al saldo pendiente del proveedor para ese ítem y cada <strong>Devolución (-)</strong> lo descuenta. Los nuevos ítems creados en la Solapa 4 quedan disponibles de inmediato en todas las listas desplegables del módulo.
+        </div>
+    </div>
+</body>
+</html>

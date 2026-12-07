@@ -8,12 +8,25 @@ body {
     background-color: #f8f9fa;
 }
 
-header {
+header,
+.header {
     background-color: #4d5433;
     /* El verde principal de FlowTrack */
     color: white;
     padding: 20px;
     text-align: center;
+}
+
+header h1,
+.header h1 {
+    color: white;
+    margin: 0 0 6px 0;
+}
+
+header p,
+.header p {
+    margin: 0;
+    opacity: 0.92;
 }
 
 .container {
@@ -53,6 +66,34 @@ h3 {
     border-left: 5px solid #f5c6cb;
     margin: 15px 0;
     border-radius: 4px;
+}
+
+.nota-info {
+    background-color: #e8f4f8;
+    color: #1a5276;
+    padding: 15px;
+    border-left: 5px solid #8cb04e;
+    margin: 15px 0;
+    border-radius: 4px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.95rem;
+}
+
+table th,
+table td {
+    border: 1px solid #dee2e6;
+    padding: 8px 10px;
+    text-align: left;
+}
+
+table th {
+    background-color: #edf2f7;
+    color: #2d3748;
 }
 
 img {

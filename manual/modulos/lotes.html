@@ -8,31 +8,102 @@
 </head>
 <body>
     <header>
-        <h1>Módulo: Gestión de Lotes</h1>
-        <p>Administración y trazabilidad de lotes de producción y recepción</p>
+        <h1>Módulo: Gestión y Trazabilidad de Lotes</h1>
+        <p>Seguimiento completo desde el ingreso de materia prima hasta el procesamiento y envasado en bolsones</p>
     </header>
 
     <div class="container">
         <a href="../index.html" class="btn-volver">← Volver al Índice</a>
 
         <h2>1. Descripción General</h2>
-        <p>El módulo de Lotes es la unidad central para el seguimiento de la materia prima recibida y procesada en planta. Permite asociar cada lote a una chacra de origen, controlar kilos acumulados y dar seguimiento a las etapas del proceso.</p>
+        <p>El módulo de <strong>Lotes</strong> (menú <strong>MOVIMIENTOS ➔ Lotes</strong>) centraliza la trazabilidad productiva de cada partida. La pantalla se divide en un <strong>panel superior maestro-detalle</strong> (grilla de lotes a la izquierda y pesajes asociados a la derecha) y un <strong>panel inferior con 3 solapas</strong> que acompañan cada etapa del proceso.</p>
 
-        <h2>2. Alta de un Nuevo Lote</h2>
+        <h2>2. Asociación de Pesajes al Lote</h2>
+        <p>Una vez seleccionado un lote en la grilla izquierda, el panel derecho muestra los <strong>Pesajes Incluidos en el Lote</strong>:</p>
+        <ul>
+            <li><strong>➕ Asociar:</strong> Abre el selector de pesajes de balanza disponibles (aún no vinculados a otro lote). Permite marcar uno o varios pesajes y asociarlos; el sistema recalcula automáticamente los <em>Kgs Verde (Ingreso)</em> del lote.</li>
+            <li><strong>➖ Quitar:</strong> Desvincula el pesaje seleccionado y vuelve a actualizar el total de kilos ingresados.</li>
+        </ul>
+
+        <h2>3. Solapas de Gestión del Lote</h2>
+
+        <h3>Solapa 1: Cultivo / Ingreso</h3>
         <ol>
-            <li>Complete la <strong>Identificación / Código de Lote</strong>.</li>
-            <li>Seleccione la <strong>Chacra</strong> o Parcela de procedencia.</li>
-            <li>Indique la <strong>Fecha de Apertura</strong> del lote.</li>
-            <li>Establezca el <strong>Estado Inicial</strong> (Abierto / En Proceso).</li>
-            <li>Presione <strong>"GUARDAR LOTE"</strong> para registrarlo.</li>
+            <li>Complete el <strong>Código / Nombre Lote</strong> y seleccione el <strong>Origen Agrario</strong> (parcela/chacra).</li>
+            <li>Indique la <strong>Fecha, Hora y Minuto</strong> de inicio del lote (por defecto se precarga la fecha y hora actual).</li>
+            <li>Presione <strong>CREAR LOTE</strong> para darlo de alta (el sistema valida que no exista otro lote activo con el mismo código).</li>
+            <li>También dispone de acciones rápidas sobre el lote seleccionado: <strong>🗑️ ELIMINAR</strong> (baja lógica), <strong>🖨️ IMPRIMIR</strong> (PDF A4 con copia Original y Duplicado) y <strong>📊 EXCEL</strong>.</li>
         </ol>
 
-        <h2>3. Seguimiento y Cierre de Lote</h2>
-        <p>A medida que ingresan pesajes de balanza asociados al lote, los totales en kilos se actualizarán dinámicamente. Al finalizar la cosecha o proceso correspondiente a esa partida, puede cambiar el estado a <strong>"CERRADO"</strong> para congelar los balances.</p>
+        <h3>Solapa 2: Procesamiento</h3>
+        <ol>
+            <li>Seleccione un lote en la grilla superior e ingrese a la solapa <strong>2. Procesamiento</strong>.</li>
+            <li>Cargue los <strong>Kgs Procesados</strong>, la <strong>Calidad</strong>, el <strong>Operario Proc.</strong> y la <strong>Fecha / Hora / Minuto</strong>.</li>
+            <li>Marque la casilla <strong>PROCESADO COMPLETADO</strong> cuando la etapa haya finalizado y presione <strong>REGISTRAR PROCESAMIENTO</strong>. El sistema calculará automáticamente el <em>Tiempo Proc.</em> en la grilla superior.</li>
+        </ol>
 
-        <div class="alerta-critica">
-            <strong>⚠️ NOTA DE TRAZABILIDAD:</strong><br>
-            Los lotes cerrados no admiten la asignación de nuevos pesajes de balanza salvo reapertura por parte de un usuario administrador.
+        <h3>Solapa 3: Envasado (Carga de Bolsones y Trazabilidad)</h3>
+        <p>Permite registrar individualmente cada bolsón envasado perteneciente al lote seleccionado, sumando automáticamente el total de kilos envasados y la cantidad de envases del lote.</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Campo</th>
+                    <th>Descripción y Valor por Defecto</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Nº Bolsón / Producto / Lote MP / KG / Turno</strong></td>
+                    <td>Datos básicos del bolsón. <em>Lote MP</em> se precarga automáticamente con el código del lote seleccionado.</td>
+                </tr>
+                <tr>
+                    <td><strong>Remito</strong></td>
+                    <td>Número de comprobante o remito asociado al bolsón (opcional, hasta 20 caracteres).</td>
+                </tr>
+                <tr>
+                    <td><strong>Conservadora / Responsable</strong></td>
+                    <td>Número de conservadora y nombre del responsable del envasado.</td>
+                </tr>
+                <tr>
+                    <td><strong>T. Conserva (Tiempo en Conservadora)</strong></td>
+                    <td>Se precarga automáticamente al seleccionar el lote calculando <em>Fecha/Hora actual menos Fecha/Hora de Pesaje</em> (ej. <code>1d 4h 30m</code>). Queda editable manualmente por el usuario.</td>
+                </tr>
+                <tr>
+                    <td><strong>F. Envasado (Fecha / Hora / Min)</strong></td>
+                    <td>Fecha y hora en que se realiza el envasado (por defecto, fecha y hora actual).</td>
+                </tr>
+                <tr>
+                    <td><strong>F/H Pesaje</strong></td>
+                    <td>Fecha y hora de pesaje del lote. Se precarga automáticamente con la <strong>Fecha de Inicio</strong> (<code>fechainicio</code>) del lote seleccionado, pudiendo ajustarse manualmente.</td>
+                </tr>
+                <tr>
+                    <td><strong>F/H Marchitado</strong></td>
+                    <td>Fecha y hora de marchitado. Se precarga automáticamente con la <strong>fecha y hora actual</strong> y puede modificarse.</td>
+                </tr>
+                <tr>
+                    <td><strong>Trazabilidad / Obs.</strong></td>
+                    <td>Observaciones y datos adicionales de trazabilidad del bolsón (hasta 100 caracteres).</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <ol>
+            <li>Seleccione el lote en la grilla superior y abra la solapa <strong>3. Envasado</strong>.</li>
+            <li>Verifique los valores precargados (<em>Lote MP</em>, <em>F/H Pesaje</em>, <em>F/H Marchitado</em>, <em>T. Conserva</em> y <em>F. Envasado</em>) y complete al menos <strong>Nº Bolsón</strong> y <strong>KG</strong> junto con los datos de trazabilidad deseados.</li>
+            <li>Presione <strong>➕ Agregar Bolsón</strong>. El bolsón aparecerá inmediatamente en la grilla inferior (con desplazamiento horizontal y vertical) y se actualizarán los <em>Kgs Env.</em> del lote.</li>
+        </ol>
+
+        <h2>4. Reportes en Excel y PDF</h2>
+        <ul>
+            <li><strong>📊 Excel (Lote Seleccionado):</strong> Genera una planilla detallada con cabecera del lote, pesajes asociados y todos los datos de bolsones (incluyendo <em>Remito</em>, <em>F/H Pesaje</em>, <em>F/H Marchitado</em>, <em>T. Conserva</em> y <em>Observaciones</em>).</li>
+            <li><strong>📊 Excel (Últimos 10):</strong> Exporta un resumen consolidado de los últimos 10 lotes activos con sus pesajes y bolsones envasados.</li>
+            <li><strong>🖨️ IMPRIMIR:</strong> Genera un comprobante A4 en PDF (Original y Duplicado) en la carpeta <code>impresiones</code> listo para imprimir.</li>
+        </ul>
+
+        <div class="nota-info">
+            <strong>💡 CONSEJO DE USO:</strong><br>
+            Al agregar un bolsón, el lote permanece seleccionado automáticamente para que pueda cargar varios bolsones consecutivos sin tener que volver a hacer clic en la grilla superior.
         </div>
     </div>
 </body>
