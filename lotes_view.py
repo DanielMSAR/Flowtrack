@@ -9,12 +9,15 @@ class LotesView(ctk.CTkFrame):
         self.pack(fill="both", expand=True)
 
         self.lista_id_origenes = []
+        self.mapa_origenes = {}
+        self.origenes_seleccionados = []
         self.lista_envases = []  # Para guardar mapeos (id, nombre, capacidad) de la BD
         self.lote_seleccionado_fecha_inicio = None
+        self.lote_seleccionado_pesajes_str = ""
 
         # TÍTULO DEL MÓDULO Y BOTONES SUPERIORES
         frame_top = ctk.CTkFrame(self, fg_color="transparent")
-        frame_top.pack(fill="x", padx=20, pady=(15, 10))
+        frame_top.pack(side="top", fill="x", padx=20, pady=(10, 4))
         
         self.titulo = ctk.CTkLabel(frame_top, text="GESTIÓN Y TRAZABILIDAD DE LOTES", font=("Arial", 20, "bold"), text_color="black")
         self.titulo.pack(side="left")
@@ -33,21 +36,29 @@ class LotesView(ctk.CTkFrame):
         )
         self.btn_exportar_lote_sel.pack(side="right", padx=(0, 6))
 
+        # --- SECCIÓN INFERIOR: PANEL DE PESTAÑAS (TABS) ---
+        # Empaquetamos tabs abajo primero para reservar su espacio sin aplastar ni ocultar controles en pantallas chicas
+        self.tabs = ctk.CTkTabview(self, height=275, command=self._on_tab_change)
+        self.tabs.pack(side="bottom", fill="x", padx=20, pady=(4, 10))
+
         # --- SECCIÓN SUPERIOR: PANEL MAESTRO-DETALLE ---
         self.tabla_frame = ctk.CTkFrame(self, fg_color="transparent")
-        self.tabla_frame.pack(fill="both", expand=True, padx=20, pady=10)
+        self.tabla_frame.pack(side="top", fill="both", expand=True, padx=20, pady=(4, 4))
         
-        # Configuramos el peso de las columnas: la grilla izquierda (0) se estira, la derecha (1) es fija
-        self.tabla_frame.columnconfigure(0, weight=1)
-        self.tabla_frame.columnconfigure(1, weight=0)
+        # Configuramos el peso de las columnas: la grilla izquierda (0) se estira/encoge, la derecha (1) mantiene ancho fijo visible
+        self.tabla_frame.columnconfigure(0, weight=1, minsize=300)
+        self.tabla_frame.columnconfigure(1, weight=0, minsize=320)
         self.tabla_frame.rowconfigure(0, weight=1)
 
-        # Sub-Contenedor IZQUIERDO: Tabla de Lotes
-        frame_maestro = ctk.CTkFrame(self.tabla_frame, fg_color="transparent")
-        frame_maestro.grid(row=0, column=0, sticky="nsew", padx=(0, 15))
+        # Sub-Contenedor IZQUIERDO: Tabla de Lotes (grid_propagate=False evita empujar el panel derecho fuera de pantalla)
+        frame_maestro = ctk.CTkFrame(self.tabla_frame, width=400, height=180, fg_color="transparent")
+        frame_maestro.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        frame_maestro.grid_propagate(False)
+        frame_maestro.rowconfigure(0, weight=1)
+        frame_maestro.columnconfigure(0, weight=1)
 
         columnas = ("id", "fechainicio", "lote", "kgsingreso", "procesado", "tiempo_proc", "kgsprocesado", "envasado", "tiempo_env", "kgsenv")
-        self.tree = ttk.Treeview(frame_maestro, columns=columnas, show="headings")
+        self.tree = ttk.Treeview(frame_maestro, columns=columnas, show="headings", height=6)
         
         # Encabezados y anchos de columnas
         self.tree.heading("id", text="ID")
@@ -61,55 +72,38 @@ class LotesView(ctk.CTkFrame):
         self.tree.heading("tiempo_env", text="Tiempo Env.")
         self.tree.heading("kgsenv", text="Kgs Env.")
 
-        self.tree.column("id", width=30, anchor="center")
-        self.tree.column("fechainicio", width=130, anchor="center")
-        self.tree.column("lote", width=90, anchor="center")
-        self.tree.column("kgsingreso", width=90, anchor="e")
-        self.tree.column("procesado", width=60, anchor="center")
-        self.tree.column("tiempo_proc", width=110, anchor="center")
-        self.tree.column("kgsprocesado", width=90, anchor="e")
-        self.tree.column("envasado", width=60, anchor="center")
-        self.tree.column("tiempo_env", width=110, anchor="center")
-        self.tree.column("kgsenv", width=90, anchor="e")
+        self.tree.column("id", width=35, anchor="center", stretch=False)
+        self.tree.column("fechainicio", width=118, anchor="center", stretch=False)
+        self.tree.column("lote", width=85, anchor="center", stretch=False)
+        self.tree.column("kgsingreso", width=80, anchor="e", stretch=False)
+        self.tree.column("procesado", width=55, anchor="center", stretch=False)
+        self.tree.column("tiempo_proc", width=95, anchor="center", stretch=False)
+        self.tree.column("kgsprocesado", width=80, anchor="e", stretch=False)
+        self.tree.column("envasado", width=55, anchor="center", stretch=False)
+        self.tree.column("tiempo_env", width=95, anchor="center", stretch=False)
+        self.tree.column("kgsenv", width=80, anchor="e", stretch=True)
 
         scrollbar = ttk.Scrollbar(frame_maestro, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=scrollbar.set)
+        scrollbar_x = ttk.Scrollbar(frame_maestro, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=scrollbar.set, xscrollcommand=scrollbar_x.set)
         
-        self.tree.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        scrollbar_x.grid(row=1, column=0, sticky="ew")
 
         self.tree.bind("<<TreeviewSelect>>", self._on_lote_seleccionado)
 
-        # Sub-Contenedor DERECHO: Detalle de Pesajes (Ancho estático de 380px)
-        frame_detalle = ctk.CTkFrame(self.tabla_frame, width=380, fg_color="#f5f5f5", corner_radius=8, border_width=1, border_color="#dbdbdb")
+        # Sub-Contenedor DERECHO: Detalle de Pesajes (Ancho compacto de 320px siempre visible)
+        frame_detalle = ctk.CTkFrame(self.tabla_frame, width=320, fg_color="#f5f5f5", corner_radius=8, border_width=1, border_color="#dbdbdb")
         frame_detalle.grid(row=0, column=1, sticky="nsew")
         frame_detalle.pack_propagate(False)
 
         lbl_det_titulo = ctk.CTkLabel(frame_detalle, text="PESAJES INCLUIDOS EN EL LOTE", font=("Arial", 11, "bold"), text_color="#4d5433")
-        lbl_det_titulo.pack(pady=(12, 4), padx=10, anchor="w")
+        lbl_det_titulo.pack(side="top", pady=(8, 4), padx=10, anchor="w")
 
-        # Tabla Auxiliar: detalle_lote
-        columnas_det = ("iddetalle", "idpesaje", "kgs", "origen")
-        self.tree_detalle = ttk.Treeview(frame_detalle, columns=columnas_det, show="headings")
-        self.tree_detalle.heading("iddetalle", text="ID Det.")
-        self.tree_detalle.heading("idpesaje", text="ID Pes.")
-        self.tree_detalle.heading("kgs", text="Kgs")
-        self.tree_detalle.heading("origen", text="Origen")
-
-        self.tree_detalle.column("iddetalle", width=55, anchor="center")
-        self.tree_detalle.column("idpesaje", width=55, anchor="center")
-        self.tree_detalle.column("kgs", width=80, anchor="e")
-        self.tree_detalle.column("origen", width=150, anchor="w")
-
-        scrollbar_det = ttk.Scrollbar(frame_detalle, orient="vertical", command=self.tree_detalle.yview)
-        self.tree_detalle.configure(yscrollcommand=scrollbar_det.set)
-        
-        self.tree_detalle.pack(side="top", fill="both", expand=True, padx=(10, 0), pady=5)
-        scrollbar_det.pack(side="right", fill="y", pady=5, padx=(0, 10))
-
-        # Botonera operativa inferior de la derecha
+        # Botonera operativa inferior: se empaqueta ANTES de la tabla para que nunca quede escondida en pantallas chicas
         frame_botones_det = ctk.CTkFrame(frame_detalle, fg_color="transparent")
-        frame_botones_det.pack(side="bottom", fill="x", padx=10, pady=10)
+        frame_botones_det.pack(side="bottom", fill="x", padx=10, pady=(4, 8))
 
         self.btn_add_pesaje = ctk.CTkButton(frame_botones_det, text="➕ Asociar", font=("Arial", 12, "bold"), fg_color="#8cb04e", hover_color="#769641", text_color="black", height=32, command=self._abrir_selector_pesajes)
         self.btn_add_pesaje.pack(side="left", fill="x", expand=True, padx=(0, 5))
@@ -117,9 +111,27 @@ class LotesView(ctk.CTkFrame):
         self.btn_del_pesaje = ctk.CTkButton(frame_botones_det, text="➖ Quitar", font=("Arial", 12, "bold"), fg_color="#d9534f", hover_color="#c9302c", text_color="white", height=32, command=self._quitar_pesaje_lote)
         self.btn_del_pesaje.pack(side="right", fill="x", expand=True, padx=(5, 0))
 
-        # --- SECCIÓN INFERIOR: PANEL DE PESTAÑAS (TABS) ---
-        self.tabs = ctk.CTkTabview(self, height=320, command=self._on_tab_change)
-        self.tabs.pack(fill="x", padx=20, pady=(10, 15))
+        # Contenedor intermedio para tabla auxiliar + scrollbar
+        frame_tree_det = ctk.CTkFrame(frame_detalle, fg_color="transparent")
+        frame_tree_det.pack(side="top", fill="both", expand=True, padx=10, pady=2)
+
+        columnas_det = ("iddetalle", "idpesaje", "kgs", "origen")
+        self.tree_detalle = ttk.Treeview(frame_tree_det, columns=columnas_det, show="headings", height=4)
+        self.tree_detalle.heading("iddetalle", text="ID Det.")
+        self.tree_detalle.heading("idpesaje", text="ID Pes.")
+        self.tree_detalle.heading("kgs", text="Kgs")
+        self.tree_detalle.heading("origen", text="Origen")
+
+        self.tree_detalle.column("iddetalle", width=48, anchor="center", stretch=False)
+        self.tree_detalle.column("idpesaje", width=52, anchor="center", stretch=False)
+        self.tree_detalle.column("kgs", width=65, anchor="e", stretch=False)
+        self.tree_detalle.column("origen", width=115, anchor="w", stretch=True)
+
+        scrollbar_det = ttk.Scrollbar(frame_tree_det, orient="vertical", command=self.tree_detalle.yview)
+        self.tree_detalle.configure(yscrollcommand=scrollbar_det.set)
+        
+        scrollbar_det.pack(side="right", fill="y")
+        self.tree_detalle.pack(side="left", fill="both", expand=True)
 
         self.tab_ingreso = self.tabs.add("1. Cultivo / Ingreso")
         self.tab_procesado = self.tabs.add("2. Procesamiento")
@@ -135,11 +147,34 @@ class LotesView(ctk.CTkFrame):
         self.after(100, self._inicializar_datos_db)
 
     def _inicializar_datos_db(self):
+        self._asegurar_tabla_origenes()
         self.cargar_lotes_db()
         self._cargar_combo_envases()
         self._cargar_combo_productos()
         self._cargar_combo_origenes()
         self._setear_tiempos_actuales()
+
+    def _asegurar_tabla_origenes(self):
+        """Asegura la tabla puente lotes_origenes y migra orígenes existentes si faltan."""
+        try:
+            self.db.execute_non_query("""
+                CREATE TABLE IF NOT EXISTS lotes_origenes (
+                    id INT(11) NOT NULL AUTO_INCREMENT,
+                    idlote INT(11) NOT NULL,
+                    idorigen INT(11) NOT NULL,
+                    PRIMARY KEY (id),
+                    UNIQUE KEY uk_lotes_origenes (idlote, idorigen),
+                    KEY idx_lo_idlote (idlote),
+                    KEY idx_lo_idorigen (idorigen)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+            """)
+            self.db.execute_non_query("""
+                INSERT IGNORE INTO lotes_origenes (idlote, idorigen)
+                SELECT id, idorigen FROM lotes
+                WHERE idorigen IS NOT NULL AND idorigen > 0
+            """)
+        except Exception as e:
+            print(f"Error al asegurar tabla lotes_origenes: {e}")
 
     def _setear_defaults_envasado(self):
         """Precarga fechas, horas y tiempo en conservadora por defecto en la solapa 3. Envasado."""
@@ -171,6 +206,10 @@ class LotesView(ctk.CTkFrame):
             tiempo_cons = self._formatear_delta_tiempo(f_pesaje_dt, ahora)
             self.ent_tiempo_conserva.delete(0, "end")
             self.ent_tiempo_conserva.insert(0, tiempo_cons)
+
+        if hasattr(self, 'ent_pesajes_bolson'):
+            self.ent_pesajes_bolson.delete(0, "end")
+            self.ent_pesajes_bolson.insert(0, self.lote_seleccionado_pesajes_str)
 
     def _limpiar_formulario_envasado(self):
         """Limpia las entradas del formulario de envasado dejando los valores por defecto."""
@@ -228,56 +267,101 @@ class LotesView(ctk.CTkFrame):
             return f"{minutos}m"
 
     def _crear_formulario_ingreso(self):
-        lbl_lote = ctk.CTkLabel(self.tab_ingreso, text="Código / Nombre Lote:", font=("Arial", 14, "bold"))
-        lbl_lote.grid(row=0, column=0, padx=(20, 10), pady=10, sticky="w")
-        self.ent_lote = ctk.CTkEntry(self.tab_ingreso, width=120, font=("Arial", 14))
-        self.ent_lote.grid(row=0, column=1, padx=10, pady=10, sticky="w")
+        # Fila 0: Código, Kgs y Fecha/Hora
+        row0 = ctk.CTkFrame(self.tab_ingreso, fg_color="transparent")
+        row0.pack(side="top", fill="x", padx=12, pady=(4, 2))
 
-        lbl_kgs = ctk.CTkLabel(self.tab_ingreso, text="Kilogramos Ingreso:", font=("Arial", 14, "bold"))
-        lbl_kgs.grid(row=0, column=2, padx=(20, 10), pady=10, sticky="w")
-        
-        self.ent_kgs_ingreso = ctk.CTkEntry(self.tab_ingreso, width=90, font=("Arial", 14))
-        self.ent_kgs_ingreso.grid(row=0, column=3, padx=10, pady=10, sticky="w")
+        ctk.CTkLabel(row0, text="Código / Nombre Lote:", font=("Arial", 13, "bold")).pack(side="left", padx=(2, 4))
+        self.ent_lote = ctk.CTkEntry(row0, width=115, height=28, font=("Arial", 13))
+        self.ent_lote.pack(side="left", padx=(2, 12))
 
-        lbl_origen = ctk.CTkLabel(self.tab_ingreso, text="Origen Agrario:", font=("Arial", 14, "bold"))
-        lbl_origen.grid(row=1, column=0, padx=(20, 10), pady=10, sticky="w")
-        self.cmb_origen = ctk.CTkComboBox(self.tab_ingreso, width=160, font=("Arial", 13), state="readonly")
-        self.cmb_origen.grid(row=1, column=1, padx=10, pady=10, sticky="w")
+        ctk.CTkLabel(row0, text="Kgs Ingreso:", font=("Arial", 13, "bold")).pack(side="left", padx=(2, 4))
+        self.ent_kgs_ingreso = ctk.CTkEntry(row0, width=80, height=28, font=("Arial", 13))
+        self.ent_kgs_ingreso.pack(side="left", padx=(2, 14))
 
-        frame_time = ctk.CTkFrame(self.tab_ingreso, fg_color="transparent")
-        frame_time.grid(row=0, column=4, padx=(20, 10), pady=10, sticky="w")
+        ctk.CTkLabel(row0, text="Fecha:", font=("Arial", 12, "bold")).pack(side="left", padx=2)
+        self.ent_fecha_ingreso = ctk.CTkEntry(row0, width=90, height=28, font=("Arial", 12), placeholder_text="DD-MM-YYYY")
+        self.ent_fecha_ingreso.pack(side="left", padx=3)
 
-        ctk.CTkLabel(frame_time, text="Fecha:", font=("Arial", 13, "bold")).pack(side="left", padx=2)
-        self.ent_fecha_ingreso = ctk.CTkEntry(frame_time, width=90, font=("Arial", 13), placeholder_text="DD-MM-YYYY")
-        self.ent_fecha_ingreso.pack(side="left", padx=5)
-
-        ctk.CTkLabel(frame_time, text="Hora:", font=("Arial", 13, "bold")).pack(side="left", padx=(8, 2))
-        self.cmb_hora_ingreso = ctk.CTkComboBox(frame_time, values=self.horas_validas, width=65, state="readonly")
+        ctk.CTkLabel(row0, text="Hora:", font=("Arial", 12, "bold")).pack(side="left", padx=(6, 2))
+        self.cmb_hora_ingreso = ctk.CTkComboBox(row0, values=self.horas_validas, width=60, height=28, state="readonly")
         self.cmb_hora_ingreso.pack(side="left", padx=2)
 
-        ctk.CTkLabel(frame_time, text="Min:", font=("Arial", 13, "bold")).pack(side="left", padx=(5, 2))
-        self.cmb_min_ingreso = ctk.CTkComboBox(frame_time, values=self.minutos_validas, width=65, state="readonly")
+        ctk.CTkLabel(row0, text="Min:", font=("Arial", 12, "bold")).pack(side="left", padx=(4, 2))
+        self.cmb_min_ingreso = ctk.CTkComboBox(row0, values=self.minutos_validas, width=60, height=28, state="readonly")
         self.cmb_min_ingreso.pack(side="left", padx=2)
 
+        # Fila 1: Selector múltiple de Orígenes Agrarios (Lotes Agrarios)
+        row1 = ctk.CTkFrame(self.tab_ingreso, fg_color="transparent")
+        row1.pack(side="top", fill="x", padx=12, pady=(2, 2))
+
+        ctk.CTkLabel(row1, text="Orígenes Agrarios:", font=("Arial", 13, "bold")).pack(side="left", padx=(2, 4))
+        self.cmb_origen = ctk.CTkComboBox(row1, width=230, height=28, font=("Arial", 12), state="readonly")
+        self.cmb_origen.pack(side="left", padx=(2, 6))
+
+        self.btn_add_origen = ctk.CTkButton(
+            row1, text="➕ Agregar", fg_color="#8cb04e", hover_color="#769641", text_color="black",
+            font=("Arial", 12, "bold"), height=28, width=88, command=self._agregar_origen_lista
+        )
+        self.btn_add_origen.pack(side="left", padx=3)
+
+        self.btn_del_origen = ctk.CTkButton(
+            row1, text="➖ Quitar", fg_color="#d9534f", hover_color="#c9302c", text_color="white",
+            font=("Arial", 12, "bold"), height=28, width=80, command=self._quitar_origen_lista
+        )
+        self.btn_del_origen.pack(side="left", padx=3)
+
+        self.btn_limpiar_origenes = ctk.CTkButton(
+            row1, text="🧹 Limpiar", fg_color="#e2e6ea", hover_color="#dae0e5", text_color="black",
+            font=("Arial", 12, "bold"), height=28, width=82, command=self._limpiar_origenes_lista
+        )
+        self.btn_limpiar_origenes.pack(side="left", padx=3)
+
+        self.btn_guardar_origenes = ctk.CTkButton(
+            row1, text="💾 Guardar Orígenes", fg_color="#4d5433", hover_color="#393e26", text_color="white",
+            font=("Arial", 12, "bold"), height=28, width=148, command=self._guardar_origenes_lote_seleccionado
+        )
+        self.btn_guardar_origenes.pack(side="left", padx=(8, 2))
+
+        # Fila inferior de botones de acción (se empaqueta antes de la lista para que nunca quede oculta)
         frame_acciones = ctk.CTkFrame(self.tab_ingreso, fg_color="transparent")
-        frame_acciones.grid(row=1, column=2, columnspan=3, pady=(15, 5), padx=20, sticky="ew")
+        frame_acciones.pack(side="bottom", fill="x", padx=12, pady=(4, 4))
 
         frame_acciones.columnconfigure(0, weight=1)
         frame_acciones.columnconfigure(1, weight=1)
         frame_acciones.columnconfigure(2, weight=1)
         frame_acciones.columnconfigure(3, weight=1)
 
-        self.btn_guardar_lote = ctk.CTkButton(frame_acciones, text="CREAR LOTE", font=("Arial", 13, "bold"), height=38, command=self._guardar_nuevo_lote)
+        self.btn_guardar_lote = ctk.CTkButton(frame_acciones, text="CREAR LOTE", font=("Arial", 12, "bold"), height=34, command=self._guardar_nuevo_lote)
         self.btn_guardar_lote.grid(row=0, column=0, padx=4, sticky="ew")
 
-        self.btn_eliminar_lote = ctk.CTkButton(frame_acciones, text="🗑️ ELIMINAR", fg_color="#d9534f", hover_color="#c9302c", font=("Arial", 13, "bold"), height=38, command=self._eliminar_lote)
+        self.btn_eliminar_lote = ctk.CTkButton(frame_acciones, text="🗑️ ELIMINAR", fg_color="#d9534f", hover_color="#c9302c", font=("Arial", 12, "bold"), height=34, command=self._eliminar_lote)
         self.btn_eliminar_lote.grid(row=0, column=1, padx=4, sticky="ew")
 
-        self.btn_imprimir_lote = ctk.CTkButton(frame_acciones, text="🖨️ IMPRIMIR", fg_color="#2b5c8f", hover_color="#1f4268", font=("Arial", 13, "bold"), height=38, command=self._imprimir_detalle_lote)
+        self.btn_imprimir_lote = ctk.CTkButton(frame_acciones, text="🖨️ IMPRIMIR", fg_color="#2b5c8f", hover_color="#1f4268", font=("Arial", 12, "bold"), height=34, command=self._imprimir_detalle_lote)
         self.btn_imprimir_lote.grid(row=0, column=2, padx=4, sticky="ew")
 
-        self.btn_excel_lote = ctk.CTkButton(frame_acciones, text="📊 EXCEL", fg_color="#107c41", hover_color="#0b582e", font=("Arial", 13, "bold"), height=38, command=self._exportar_excel_lote_seleccionado)
+        self.btn_excel_lote = ctk.CTkButton(frame_acciones, text="📊 EXCEL", fg_color="#107c41", hover_color="#0b582e", font=("Arial", 12, "bold"), height=34, command=self._exportar_excel_lote_seleccionado)
         self.btn_excel_lote.grid(row=0, column=3, padx=4, sticky="ew")
+
+        # Fila 2: Grilla compacta con los orígenes agrarios seleccionados para el lote
+        frame_lista_orig = ctk.CTkFrame(self.tab_ingreso, fg_color="transparent")
+        frame_lista_orig.pack(side="top", fill="both", expand=True, padx=12, pady=(2, 2))
+
+        cols_orig = ("id", "loteagrario", "chacra")
+        self.tree_origenes_lote = ttk.Treeview(frame_lista_orig, columns=cols_orig, show="headings", height=3)
+        self.tree_origenes_lote.heading("id", text="ID Origen")
+        self.tree_origenes_lote.heading("loteagrario", text="Lote Agrario / Parcela")
+        self.tree_origenes_lote.heading("chacra", text="Chacra")
+
+        self.tree_origenes_lote.column("id", width=75, anchor="center", stretch=False)
+        self.tree_origenes_lote.column("loteagrario", width=260, anchor="w", stretch=True)
+        self.tree_origenes_lote.column("chacra", width=220, anchor="w", stretch=True)
+
+        scroll_orig = ttk.Scrollbar(frame_lista_orig, orient="vertical", command=self.tree_origenes_lote.yview)
+        self.tree_origenes_lote.configure(yscrollcommand=scroll_orig.set)
+        scroll_orig.pack(side="right", fill="y")
+        self.tree_origenes_lote.pack(side="left", fill="both", expand=True)
 
     def _crear_formulario_procesado(self):
         lbl_kgs_p = ctk.CTkLabel(self.tab_procesado, text="Kgs Procesados:", font=("Arial", 14, "bold"))
@@ -318,16 +402,26 @@ class LotesView(ctk.CTkFrame):
 
     def _cargar_combo_origenes(self):
         self.lista_id_origenes = []
+        self.mapa_origenes = {}
         try:
-            query = "SELECT id, loteagrario FROM Loteagrario ORDER BY loteagrario ASC"
+            query = """
+                SELECT lo.id, lo.loteagrario, COALESCE(c.chacra, '')
+                FROM Loteagrario lo
+                LEFT JOIN chacras c ON lo.idchacra = c.idchacra
+                ORDER BY lo.loteagrario ASC
+            """
             resultados = self.db.execute_query(query)
             
             valores = []
             if resultados:
                 for fila in resultados:
-                    id_orig, nombre = fila
-                    self.lista_id_origenes.append((id_orig, nombre))
-                    valores.append(f"{id_orig} - {nombre}")
+                    id_orig, nombre, chacra = fila
+                    nombre = nombre or ""
+                    chacra = chacra or ""
+                    self.lista_id_origenes.append((id_orig, nombre, chacra))
+                    self.mapa_origenes[id_orig] = (nombre, chacra)
+                    etiqueta = f"{id_orig} - {nombre} ({chacra})" if chacra else f"{id_orig} - {nombre}"
+                    valores.append(etiqueta)
             
             if hasattr(self, 'cmb_origen'):
                 if valores:
@@ -338,6 +432,116 @@ class LotesView(ctk.CTkFrame):
                     self.cmb_origen.set("Sin Orígenes")
         except Exception as e:
             print(f"Error al cargar combo de orígenes: {e}")
+
+    def _refrescar_tree_origenes(self):
+        if not hasattr(self, 'tree_origenes_lote'):
+            return
+        for item in self.tree_origenes_lote.get_children():
+            self.tree_origenes_lote.delete(item)
+        for id_orig, nombre, chacra in self.origenes_seleccionados:
+            self.tree_origenes_lote.insert("", "end", values=(id_orig, nombre, chacra or "-"))
+
+    def _agregar_origen_lista(self):
+        valor = self.cmb_origen.get()
+        try:
+            id_orig = int(valor.split(" - ")[0])
+        except Exception:
+            messagebox.showwarning("Atención", "Seleccione un origen agrario válido.")
+            return
+
+        if any(o[0] == id_orig for o in self.origenes_seleccionados):
+            messagebox.showinfo("Información", "Ese origen agrario ya se encuentra agregado en la lista.")
+            return
+
+        nombre, chacra = self.mapa_origenes.get(id_orig, (valor, ""))
+        self.origenes_seleccionados.append((id_orig, nombre, chacra))
+        self._refrescar_tree_origenes()
+
+    def _quitar_origen_lista(self):
+        sel = self.tree_origenes_lote.selection()
+        if not sel:
+            messagebox.showwarning("Atención", "Seleccione un origen de la lista para quitarlo.")
+            return
+        id_orig = int(self.tree_origenes_lote.item(sel[0])["values"][0])
+        self.origenes_seleccionados = [o for o in self.origenes_seleccionados if o[0] != id_orig]
+        self._refrescar_tree_origenes()
+
+    def _limpiar_origenes_lista(self):
+        self.origenes_seleccionados = []
+        self._refrescar_tree_origenes()
+
+    def _obtener_origenes_lote(self, id_lote):
+        """Devuelve la lista de (id, loteagrario, chacra) vinculados al lote (con fallback a lotes.idorigen)."""
+        try:
+            query = """
+                SELECT lo.id, COALESCE(lo.loteagrario, ''), COALESCE(c.chacra, '')
+                FROM lotes_origenes rel
+                JOIN Loteagrario lo ON rel.idorigen = lo.id
+                LEFT JOIN chacras c ON lo.idchacra = c.idchacra
+                WHERE rel.idlote = %s
+                ORDER BY rel.id ASC
+            """
+            res = self.db.execute_query(query, (id_lote,)) or []
+            if res:
+                return [(r[0], r[1], r[2]) for r in res]
+        except Exception as e:
+            print(f"Error consultando lotes_origenes: {e}")
+
+        # Fallback por compatibilidad con lotes previos sin fila en lotes_origenes
+        query_fb = """
+            SELECT lo.id, COALESCE(lo.loteagrario, ''), COALESCE(c.chacra, '')
+            FROM lotes l
+            JOIN Loteagrario lo ON l.idorigen = lo.id
+            LEFT JOIN chacras c ON lo.idchacra = c.idchacra
+            WHERE l.id = %s
+        """
+        res_fb = self.db.execute_query(query_fb, (id_lote,)) or []
+        return [(r[0], r[1], r[2]) for r in res_fb]
+
+    def _formatear_origenes_texto(self, origenes):
+        if not origenes:
+            return "No asignado"
+        if len(origenes) == 1:
+            _, lote_txt, chacra_txt = origenes[0]
+            if lote_txt and chacra_txt:
+                return f"{lote_txt} - {chacra_txt}"
+            return lote_txt or chacra_txt or "No asignado"
+        partes = []
+        for _, lote_txt, chacra_txt in origenes:
+            if lote_txt and chacra_txt:
+                partes.append(f"{lote_txt} ({chacra_txt})")
+            elif lote_txt or chacra_txt:
+                partes.append(lote_txt or chacra_txt)
+        return ", ".join(partes) if partes else "No asignado"
+
+    def _guardar_origenes_lote_seleccionado(self):
+        seleccion = self.tree.selection()
+        if not seleccion:
+            messagebox.showwarning("Atención", "Seleccione un lote existente en la grilla superior para actualizar sus orígenes.")
+            return
+
+        id_lote = self.tree.item(seleccion[0])["values"][0]
+        lote_cod = self.tree.item(seleccion[0])["values"][2]
+
+        if not self.origenes_seleccionados:
+            messagebox.showwarning("Atención", "Agregue al menos un origen agrario a la lista antes de guardar.")
+            return
+
+        try:
+            self.db.execute_non_query("DELETE FROM lotes_origenes WHERE idlote = %s", (id_lote,))
+            for id_orig, _, _ in self.origenes_seleccionados:
+                self.db.execute_non_query(
+                    "INSERT IGNORE INTO lotes_origenes (idlote, idorigen) VALUES (%s, %s)",
+                    (id_lote, id_orig)
+                )
+            # Mantener lotes.idorigen sincronizado con el primer origen por compatibilidad
+            self.db.execute_non_query(
+                "UPDATE lotes SET idorigen = %s WHERE id = %s",
+                (self.origenes_seleccionados[0][0], id_lote)
+            )
+            messagebox.showinfo("Éxito", f"Orígenes del lote '{lote_cod}' actualizados correctamente ({len(self.origenes_seleccionados)} origen/es).")
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudieron actualizar los orígenes del lote: {str(e)}")
 
     def _cargar_combo_envases(self):
         self.lista_envases = []
@@ -465,10 +669,16 @@ class LotesView(ctk.CTkFrame):
             self.ent_kgs_ingreso.insert(0, str(kgs_in))
             self.ent_kgs_ingreso.configure(state="readonly")
 
-            # Posicionar el combo de origen
-            if id_origen:
+            # Cargar todos los orígenes agrarios asociados al lote
+            origenes_lote = self._obtener_origenes_lote(id_lote)
+            self.origenes_seleccionados = list(origenes_lote)
+            self._refrescar_tree_origenes()
+
+            # Posicionar el combo en el primer origen del lote
+            primer_origen = origenes_lote[0][0] if origenes_lote else id_origen
+            if primer_origen:
                 for val in self.cmb_origen.cget("values"):
-                    if val.startswith(f"{id_origen} -"):
+                    if val.startswith(f"{primer_origen} -"):
                         self.cmb_origen.set(val)
                         break
             
@@ -501,19 +711,22 @@ class LotesView(ctk.CTkFrame):
     def _guardar_nuevo_lote(self):
         lote_cod = self.ent_lote.get().strip()
         kgs = "0"
-        
-        # Obtener id de origen del combo
-        try:
-            id_origen = int(self.cmb_origen.get().split(" - ")[0])
-        except:
-            id_origen = None
+
+        # Si el usuario no agregó orígenes manualmente a la lista, tomamos el seleccionado en el combo
+        origenes_ids = [o[0] for o in self.origenes_seleccionados]
+        if not origenes_ids:
+            try:
+                id_orig_combo = int(self.cmb_origen.get().split(" - ")[0])
+                origenes_ids = [id_orig_combo]
+            except Exception:
+                origenes_ids = []
 
         fecha_usr = self.ent_fecha_ingreso.get().strip()
         h_usr = self.cmb_hora_ingreso.get()
         m_usr = self.cmb_min_ingreso.get()
         
-        if not lote_cod or id_origen is None:
-            messagebox.showwarning("Campos Incompletos", "Verifique el identificador del lote y el origen.")
+        if not lote_cod or not origenes_ids:
+            messagebox.showwarning("Campos Incompletos", "Verifique el identificador del lote y agregue al menos un origen agrario.")
             return
 
         fecha_sql = self._convertir_a_sql(fecha_usr, h_usr, m_usr)
@@ -528,17 +741,25 @@ class LotesView(ctk.CTkFrame):
 
         try:
             query_insertar = "INSERT INTO lotes (lote, kgsingreso, fechainicio, idorigen) VALUES (%s, %s, %s, %s)"
-            self.db.execute_non_query(query_insertar, (lote_cod, int(kgs), fecha_sql, id_origen))
+            nuevo_id_lote = self.db.execute_insert_get_id(query_insertar, (lote_cod, int(kgs), fecha_sql, origenes_ids[0]))
+
+            if nuevo_id_lote:
+                for id_orig in origenes_ids:
+                    self.db.execute_non_query(
+                        "INSERT IGNORE INTO lotes_origenes (idlote, idorigen) VALUES (%s, %s)",
+                        (nuevo_id_lote, id_orig)
+                    )
             
             self.cargar_lotes_db()
             self.ent_lote.delete(0, "end")
+            self._limpiar_origenes_lista()
             
             self.ent_kgs_ingreso.configure(state="normal")
             self.ent_kgs_ingreso.delete(0, "end")
             self.ent_kgs_ingreso.configure(state="readonly")
             
             self._setear_tiempos_actuales()
-            messagebox.showinfo("Éxito", f"Lote '{lote_cod}' dado de alta exitosamente.")
+            messagebox.showinfo("Éxito", f"Lote '{lote_cod}' dado de alta exitosamente con {len(origenes_ids)} origen/es.")
             
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo guardar el lote: {str(e)}")
@@ -577,6 +798,8 @@ class LotesView(ctk.CTkFrame):
                     self.tree_detalle.delete(item)
 
                 self.lote_seleccionado_fecha_inicio = None
+                self.lote_seleccionado_pesajes_str = ""
+                self._limpiar_origenes_lista()
                 self._setear_tiempos_actuales()
                 messagebox.showinfo("Éxito", f"El lote '{lote_num}' ha sido eliminado del sistema.")
             except Exception as e:
@@ -644,18 +867,10 @@ class LotesView(ctk.CTkFrame):
 
         lote_num, f_inicio, f_proc, kgs_verde, kgs_env, es_proc, id_origen, nombre_loteagrario, nombre_chacra = res_lote[0]
 
-        # Formatear el texto del origen combinando Lote Agrario y Chacra
-        lote_txt = nombre_loteagrario or ''
-        chacra_txt = nombre_chacra or ''
-        
-        if lote_txt and chacra_txt:
-            origen_completo = f"{lote_txt} - {chacra_txt}"
-        elif lote_txt:
-            origen_completo = lote_txt
-        elif chacra_txt:
-            origen_completo = chacra_txt
-        else:
-            origen_completo = "No asignado"
+        # Obtener todos los orígenes asociados al lote
+        origenes_lote = self._obtener_origenes_lote(id_lote)
+        origen_completo = self._formatear_origenes_texto(origenes_lote)
+        id_origen_display = origenes_lote[0][0] if len(origenes_lote) == 1 else ""
 
         f_inicio_str = f_inicio.strftime('%d-%m-%Y %H:%M') if isinstance(f_inicio, datetime) else str(f_inicio or '-')
         f_proc_str = f_proc.strftime('%d-%m-%Y %H:%M') if (es_proc == 1 and isinstance(f_proc, datetime)) else "PENDIENTE"
@@ -689,7 +904,7 @@ class LotesView(ctk.CTkFrame):
             'lote': lote_num,
             'f_inicio': f_inicio_str,
             'f_proc': f_proc_str,
-            'id_origen': id_origen or '',
+            'id_origen': id_origen_display,
             'nombre_origen': origen_completo,
             'es_proc': es_proc,
             'kgs_ingreso': kgs_verde or 0,
@@ -716,9 +931,17 @@ class LotesView(ctk.CTkFrame):
             ORDER BY iddetalle DESC
         """
         resultados = self.db.execute_query(query, (id_lote,))
+        ids_pesajes = []
         if resultados:
             for fila in resultados:
                 self.tree_detalle.insert("", "end", values=fila)
+                if fila[1] is not None:
+                    ids_pesajes.append(fila[1])
+
+        self.lote_seleccionado_pesajes_str = ", ".join(str(p) for p in sorted(set(ids_pesajes)))
+        if hasattr(self, 'ent_pesajes_bolson'):
+            self.ent_pesajes_bolson.delete(0, "end")
+            self.ent_pesajes_bolson.insert(0, self.lote_seleccionado_pesajes_str)
 
     def _quitar_pesaje_lote(self):
         seleccion_lote = self.tree.selection()
@@ -857,9 +1080,13 @@ class LotesView(ctk.CTkFrame):
         self.cmb_min_marchitado = ctk.CTkComboBox(row2, values=self.minutos_validas, width=60, height=28, state="readonly")
         self.cmb_min_marchitado.pack(side="left", padx=2)
 
-        # Fila 3: Trazabilidad / Observaciones + Botón Agregar
+        # Fila 3: Pesajes del lote + Trazabilidad / Observaciones + Botón Agregar
         row3 = ctk.CTkFrame(frame_inputs, fg_color="transparent")
         row3.pack(fill="x", pady=2)
+
+        ctk.CTkLabel(row3, text="Pesajes:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 4))
+        self.ent_pesajes_bolson = ctk.CTkEntry(row3, width=215, height=28, placeholder_text="Nº pesajes (ej: 694, 695)")
+        self.ent_pesajes_bolson.pack(side="left", padx=(2, 12))
 
         ctk.CTkLabel(row3, text="Trazabilidad / Obs.:", font=("Arial", 12, "bold")).pack(side="left", padx=(2, 4))
         self.ent_observaciones = ctk.CTkEntry(row3, height=28, placeholder_text="Datos de trazabilidad / observaciones (máx. 100 caracteres)")
@@ -878,9 +1105,9 @@ class LotesView(ctk.CTkFrame):
 
         cols = (
             "num", "remito", "fecha", "prod", "mp", "cons", "turno", "kg",
-            "resp", "f_pesaje", "f_marchitado", "t_conserva", "obs", "tiempo"
+            "resp", "f_pesaje", "f_marchitado", "t_conserva", "pesajes", "obs", "tiempo"
         )
-        self.tree_bolsones = ttk.Treeview(frame_tabla_bolsones, columns=cols, show="headings", height=5)
+        self.tree_bolsones = ttk.Treeview(frame_tabla_bolsones, columns=cols, show="headings", height=4)
         
         self.tree_bolsones.heading("num", text="Nº Bolsón")
         self.tree_bolsones.heading("remito", text="Remito")
@@ -894,6 +1121,7 @@ class LotesView(ctk.CTkFrame):
         self.tree_bolsones.heading("f_pesaje", text="F/H Pesaje")
         self.tree_bolsones.heading("f_marchitado", text="F/H Marchitado")
         self.tree_bolsones.heading("t_conserva", text="T. Conserva")
+        self.tree_bolsones.heading("pesajes", text="Pesajes")
         self.tree_bolsones.heading("obs", text="Observaciones")
         self.tree_bolsones.heading("tiempo", text="Tiempo Env.")
 
@@ -909,7 +1137,8 @@ class LotesView(ctk.CTkFrame):
         self.tree_bolsones.column("f_pesaje", anchor="center", width=115, stretch=False)
         self.tree_bolsones.column("f_marchitado", anchor="center", width=115, stretch=False)
         self.tree_bolsones.column("t_conserva", anchor="center", width=90, stretch=False)
-        self.tree_bolsones.column("obs", anchor="w", width=180, stretch=True)
+        self.tree_bolsones.column("pesajes", anchor="w", width=130, stretch=False)
+        self.tree_bolsones.column("obs", anchor="w", width=170, stretch=True)
         self.tree_bolsones.column("tiempo", anchor="center", width=85, stretch=False)
 
         scroll_y_bol = ttk.Scrollbar(frame_tabla_bolsones, orient="vertical", command=self.tree_bolsones.yview)
@@ -936,6 +1165,7 @@ class LotesView(ctk.CTkFrame):
         responsable = self.ent_responsable.get().strip()
         remito = self.ent_remito.get().strip()
         tiempo_conserva = self.ent_tiempo_conserva.get().strip()
+        pesajes_bolson = self.ent_pesajes_bolson.get().strip()
         observaciones = self.ent_observaciones.get().strip()
 
         fecha_usr = self.ent_fecha_env.get().strip()
@@ -984,6 +1214,10 @@ class LotesView(ctk.CTkFrame):
             messagebox.showwarning("Datos Inválidos", "Las observaciones de trazabilidad no pueden superar los 100 caracteres.")
             return
 
+        if len(pesajes_bolson) > 150:
+            messagebox.showwarning("Datos Inválidos", "El campo de pesajes no puede superar los 150 caracteres.")
+            return
+
         fecha_sql = self._convertir_a_sql(fecha_usr, h_usr, m_usr)
         if not fecha_sql:
             messagebox.showerror("Fecha Inválida", "Verifique que la fecha de envasado tenga el formato DD-MM-YYYY válido.")
@@ -1009,9 +1243,9 @@ class LotesView(ctk.CTkFrame):
             INSERT INTO bolsones (
                 idlote, num_bolson, fecha_hora, producto, lote_mp, conservadora,
                 turno, kgs, responsable, remito, fechahorapesaje,
-                fechahoramarchitado, tiempoconserva, observaciones
+                fechahoramarchitado, tiempoconserva, observaciones, pesajes
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
         try:
             self.db.execute_non_query(
@@ -1019,7 +1253,8 @@ class LotesView(ctk.CTkFrame):
                 (
                     id_lote, int(num_bolson), fecha_sql, producto, lote_mp, conservadora,
                     turno, kgs, responsable, remito or None, fecha_pesaje_sql,
-                    fecha_marchitado_sql, tiempo_conserva or None, observaciones or None
+                    fecha_marchitado_sql, tiempo_conserva or None, observaciones or None,
+                    pesajes_bolson or None
                 )
             )
             self._cargar_bolsones_lote(id_lote)
@@ -1035,7 +1270,8 @@ class LotesView(ctk.CTkFrame):
         query = """
             SELECT b.num_bolson, b.remito, b.producto, b.lote_mp, b.conservadora, 
                    b.turno, b.kgs, b.responsable, b.fecha_hora, l.fechaprocesado,
-                   b.fechahorapesaje, b.fechahoramarchitado, b.tiempoconserva, b.observaciones
+                   b.fechahorapesaje, b.fechahoramarchitado, b.tiempoconserva,
+                   b.pesajes, b.observaciones
             FROM bolsones b
             JOIN lotes l ON b.idlote = l.id
             WHERE b.idlote = %s 
@@ -1065,6 +1301,7 @@ class LotesView(ctk.CTkFrame):
                     f_mar_str,
                     fila[12] or '-',
                     fila[13] or '-',
+                    fila[14] or '-',
                     tiempo_env
                 )
                 self.tree_bolsones.insert("", "end", values=valores)
@@ -1133,20 +1370,14 @@ class LotesView(ctk.CTkFrame):
         
         for lote_info in res_lotes:
             id_lote, lote_num, f_inicio, f_proc, kgs_verde, kgs_env, es_proc, nombre_loteagrario, nombre_chacra = lote_info
-            
-            lote_txt = nombre_loteagrario or ''
-            chacra_txt = nombre_chacra or ''
-            if lote_txt and chacra_txt:
-                origen_completo = f"{lote_txt} - {chacra_txt}"
-            else:
-                origen_completo = lote_txt or chacra_txt or "No asignado"
+            origen_completo = self._formatear_origenes_texto(self._obtener_origenes_lote(id_lote))
                 
             f_inicio_str = f_inicio.strftime('%d-%m-%Y %H:%M') if isinstance(f_inicio, datetime) else str(f_inicio or '-')
             f_proc_str = f_proc.strftime('%d-%m-%Y %H:%M') if (es_proc == 1 and isinstance(f_proc, datetime)) else "PENDIENTE"
             
             ws.cell(row=current_row, column=1, value=f"LOTE: {lote_num}").font = font_header
             ws.cell(row=current_row, column=1).fill = fill_header
-            ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=9)
+            ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=10)
             current_row += 1
             
             ws.append(["Fecha Inicio:", f_inicio_str, "Kgs Ingreso:", kgs_verde or 0, "Origen:", origen_completo])
@@ -1175,7 +1406,7 @@ class LotesView(ctk.CTkFrame):
                 
             query_bolsones = """
                 SELECT num_bolson, remito, producto, turno, kgs,
-                       fechahorapesaje, fechahoramarchitado, tiempoconserva, observaciones
+                       fechahorapesaje, fechahoramarchitado, tiempoconserva, pesajes, observaciones
                 FROM bolsones
                 WHERE idlote = %s
                 ORDER BY num_bolson ASC
@@ -1188,7 +1419,7 @@ class LotesView(ctk.CTkFrame):
                 
                 encabezados_b = [
                     "Nº Bolsón", "Remito", "Producto", "Turno", "Kgs",
-                    "F/H Pesaje", "F/H Marchitado", "T. Conserva", "Observaciones"
+                    "F/H Pesaje", "F/H Marchitado", "T. Conserva", "Pesajes", "Observaciones"
                 ]
                 ws.append(encabezados_b)
                 for col_idx in range(1, len(encabezados_b) + 1):
@@ -1201,7 +1432,7 @@ class LotesView(ctk.CTkFrame):
                     f_mar_str = b[6].strftime('%d-%m-%Y %H:%M') if isinstance(b[6], datetime) else str(b[6] or '-')
                     ws.append([
                         b[0], b[1] or '-', b[2] or '-', b[3] or '-', b[4] or 0,
-                        f_pes_str, f_mar_str, b[7] or '-', b[8] or '-'
+                        f_pes_str, f_mar_str, b[7] or '-', b[8] or '-', b[9] or '-'
                     ])
                     current_row += 1
                 current_row += 1
@@ -1295,13 +1526,8 @@ class LotesView(ctk.CTkFrame):
         font_bold = Font(name="Arial", size=10, bold=True)
         font_regular = Font(name="Arial", size=10)
 
-        # Origen
-        lote_txt = nombre_loteagrario or ''
-        chacra_txt = nombre_chacra or ''
-        if lote_txt and chacra_txt:
-            origen_completo = f"{lote_txt} - {chacra_txt}"
-        else:
-            origen_completo = lote_txt or chacra_txt or "No asignado"
+        # Orígenes agrarios del lote
+        origen_completo = self._formatear_origenes_texto(self._obtener_origenes_lote(id_lote))
 
         f_inicio_str = f_inicio.strftime('%d-%m-%Y %H:%M') if isinstance(f_inicio, datetime) else str(f_inicio or '-')
         f_proc_str = f_proc.strftime('%d-%m-%Y %H:%M') if (es_proc == 1 and isinstance(f_proc, datetime)) else ("PENDIENTE" if not f_proc else str(f_proc))
@@ -1370,7 +1596,7 @@ class LotesView(ctk.CTkFrame):
         query_bolsones = """
             SELECT b.num_bolson, b.remito, b.fecha_hora, b.producto, b.lote_mp, b.conservadora, 
                    b.turno, b.kgs, b.responsable, b.fechahorapesaje, b.fechahoramarchitado,
-                   b.tiempoconserva, b.observaciones, l.fechaprocesado
+                   b.tiempoconserva, b.pesajes, b.observaciones, l.fechaprocesado
             FROM bolsones b
             JOIN lotes l ON b.idlote = l.id
             WHERE b.idlote = %s 
@@ -1381,13 +1607,13 @@ class LotesView(ctk.CTkFrame):
         bolsones_header_row = current_row
         ws.cell(row=current_row, column=1, value="2. DETALLE DE BOLSONES ENVASADOS").font = font_sec
         ws.cell(row=current_row, column=1).fill = fill_sec_bolsones
-        ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=14)
+        ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=15)
         current_row += 1
 
         encabezados_b = [
             "Nº Bolsón", "Remito", "Fecha / Hora", "Producto", "Lote MP", "Conservadora",
             "Turno", "KGs", "Responsable", "F/H Pesaje", "F/H Marchitado",
-            "T. Conserva", "Observaciones", "Tiempo Env."
+            "T. Conserva", "Pesajes", "Observaciones", "Tiempo Env."
         ]
         ws.append(encabezados_b)
         for col_idx in range(1, len(encabezados_b) + 1):
@@ -1401,22 +1627,22 @@ class LotesView(ctk.CTkFrame):
                 f_env_str = b[2].strftime('%d-%m-%Y %H:%M') if isinstance(b[2], datetime) else str(b[2] or '-')
                 f_pes_str = b[9].strftime('%d-%m-%Y %H:%M') if isinstance(b[9], datetime) else str(b[9] or '-')
                 f_mar_str = b[10].strftime('%d-%m-%Y %H:%M') if isinstance(b[10], datetime) else str(b[10] or '-')
-                tiempo_env = self._formatear_delta_tiempo(b[13], b[2])
+                tiempo_env = self._formatear_delta_tiempo(b[14], b[2])
                 ws.append([
                     b[0], b[1] or '-', f_env_str, b[3] or '-', b[4] or '-',
                     b[5] if b[5] is not None else '-', b[6] or '-', b[7] or 0,
-                    b[8] or '-', f_pes_str, f_mar_str, b[11] or '-', b[12] or '-', tiempo_env
+                    b[8] or '-', f_pes_str, f_mar_str, b[11] or '-', b[12] or '-', b[13] or '-', tiempo_env
                 ])
                 total_bolsones_kgs += (b[7] or 0)
                 current_row += 1
             
             # Fila total bolsones
-            ws.append(["TOTAL ENVASADO:", "", "", "", "", "", "", total_bolsones_kgs, "", "", "", "", "", ""])
+            ws.append(["TOTAL ENVASADO:", "", "", "", "", "", "", total_bolsones_kgs, "", "", "", "", "", "", ""])
             ws.cell(row=current_row, column=1).font = font_bold
             ws.cell(row=current_row, column=8).font = font_bold
             current_row += 1
         else:
-            ws.append(["(Sin bolsones envasados)"] + [""] * 13)
+            ws.append(["(Sin bolsones envasados)"] + [""] * 14)
             current_row += 1
 
         # Ajustar ancho de columnas
@@ -1453,20 +1679,25 @@ class SelectorPesajesModal(ctk.CTkToplevel):
         self.callback = callback_on_success
 
         self.title(f"Asociar Pesajes al Lote: {num_lote}")
-        self.geometry("550x400")
+        self.geometry("550x420")
+        self.minsize(480, 320)
         self.configure(fg_color="white")
         
         self.grab_set()
-        self.resizable(False, False)
+        self.resizable(True, True)
 
-        ctk.CTkLabel(self, text="Pesajes Disponibles en FlowTrack", font=("Arial", 16, "bold"), text_color="black").pack(pady=10)
-        ctk.CTkLabel(self, text="Seleccione los pesajes que formarán parte de este lote de producción.", font=("Arial", 11), text_color="gray").pack(pady=(0, 10))
+        ctk.CTkLabel(self, text="Pesajes Disponibles en FlowTrack", font=("Arial", 16, "bold"), text_color="black").pack(side="top", pady=(10, 2))
+        ctk.CTkLabel(self, text="Seleccione los pesajes que formarán parte de este lote de producción.", font=("Arial", 11), text_color="gray").pack(side="top", pady=(0, 8))
+
+        # Empaquetamos el botón abajo ANTES de la tabla para que nunca quede oculto
+        self.btn_confirmar = ctk.CTkButton(self, text="AGREGAR SELECCIONADOS", font=("Arial", 13, "bold"), height=35, fg_color="#8cb04e", hover_color="#769641", text_color="black", command=self._procesar_asociacion)
+        self.btn_confirmar.pack(side="bottom", fill="x", padx=20, pady=12)
 
         self.frame_tabla = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_tabla.pack(fill="both", expand=True, padx=20, pady=5)
+        self.frame_tabla.pack(side="top", fill="both", expand=True, padx=20, pady=5)
 
         columnas = ("idpesaje", "kgs", "fecha", "origen")
-        self.tree_libres = ttk.Treeview(self.frame_tabla, columns=columnas, show="headings", selectmode="extended")
+        self.tree_libres = ttk.Treeview(self.frame_tabla, columns=columnas, show="headings", selectmode="extended", height=8)
         
         self.tree_libres.heading("idpesaje", text="ID Pesaje")
         self.tree_libres.heading("kgs", text="Kilos")
@@ -1480,11 +1711,8 @@ class SelectorPesajesModal(ctk.CTkToplevel):
 
         scrollbar = ttk.Scrollbar(self.frame_tabla, orient="vertical", command=self.tree_libres.yview)
         self.tree_libres.configure(yscrollcommand=scrollbar.set)
-        self.tree_libres.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
-
-        self.btn_confirmar = ctk.CTkButton(self, text="AGREGAR SELECCIONADOS", font=("Arial", 13, "bold"), height=35, fg_color="#8cb04e", hover_color="#769641", text_color="black", command=self._procesar_asociacion)
-        self.btn_confirmar.pack(fill="x", padx=20, pady=15)
+        self.tree_libres.pack(side="left", fill="both", expand=True)
 
         self._cargar_pesajes_disponibles()
 

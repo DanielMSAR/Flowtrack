@@ -305,8 +305,12 @@ def generar_detalle_lote_a4_pdf(datos, filename="detalle_lote.pdf"):
         
         c.setFont("Helvetica-Bold", 9)
         c.drawString(15 * mm, y_offset + 103 * mm, "ORIGEN:")
-        c.setFont("Helvetica", 9)
-        c.drawString(32 * mm, y_offset + 103 * mm, f"{datos.get('id_origen', '')} - {datos.get('nombre_origen', '-')}")
+        id_orig = str(datos.get('id_origen', '') or '').strip()
+        nom_orig = str(datos.get('nombre_origen', '-') or '-')
+        texto_origen = f"{id_orig} - {nom_orig}" if id_orig else nom_orig
+        font_sz_orig = 7.5 if len(texto_origen) > 48 else 9
+        c.setFont("Helvetica", font_sz_orig)
+        c.drawString(32 * mm, y_offset + 103 * mm, texto_origen[:72])
         
         c.setFont("Helvetica-Bold", 9)
         c.drawString(140 * mm, y_offset + 103 * mm, "ESTADO:")

@@ -29,9 +29,10 @@
 
         <h3>Solapa 1: Cultivo / Ingreso</h3>
         <ol>
-            <li>Complete el <strong>Código / Nombre Lote</strong> y seleccione el <strong>Origen Agrario</strong> (parcela/chacra).</li>
-            <li>Indique la <strong>Fecha, Hora y Minuto</strong> de inicio del lote (por defecto se precarga la fecha y hora actual).</li>
-            <li>Presione <strong>CREAR LOTE</strong> para darlo de alta (el sistema valida que no exista otro lote activo con el mismo código).</li>
+            <li>Complete el <strong>Código / Nombre Lote</strong> y la <strong>Fecha, Hora y Minuto</strong> de inicio del lote (por defecto se precarga la fecha y hora actual).</li>
+            <li>En <strong>Orígenes Agrarios</strong>, elija una parcela/lote agrario del desplegable y presione <strong>➕ Agregar</strong> para sumarlo a la lista de orígenes del lote. Puede agregar <strong>uno o varios orígenes</strong> (y quitar con <strong>➖ Quitar</strong> o vaciar con <strong>🧹 Limpiar</strong>).</li>
+            <li>Presione <strong>CREAR LOTE</strong> para darlo de alta con todos los orígenes agregados (si no presionó <em>➕ Agregar</em>, tomará automáticamente el origen visible en el desplegable).</li>
+            <li>Para modificar los orígenes de un lote ya existente, selecciónelo en la grilla superior, agregue o quite parcelas y presione <strong>💾 Guardar Orígenes</strong>.</li>
             <li>También dispone de acciones rápidas sobre el lote seleccionado: <strong>🗑️ ELIMINAR</strong> (baja lógica), <strong>🖨️ IMPRIMIR</strong> (PDF A4 con copia Original y Duplicado) y <strong>📊 EXCEL</strong>.</li>
         </ol>
 
@@ -80,6 +81,10 @@
                 <tr>
                     <td><strong>F/H Marchitado</strong></td>
                     <td>Fecha y hora de marchitado. Se precarga automáticamente con la <strong>fecha y hora actual</strong> y puede modificarse.</td>
+                </tr>
+                <tr>
+                    <td><strong>Pesajes</strong></td>
+                    <td>Se precarga automáticamente con los números de pesaje (<code>idpesaje</code>) asociados al lote seleccionado separados por coma (ej. <code>694, 695, 696</code>). Queda editable para que el usuario pueda ajustarlo al crear el bolsón (hasta 150 caracteres).</td>
                 </tr>
                 <tr>
                     <td><strong>Trazabilidad / Obs.</strong></td>

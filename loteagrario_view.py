@@ -220,9 +220,17 @@ class LoteAgrarioView(ctk.CTkFrame):
         if not self.id_lote_seleccionado:
             return
 
-        # Restricción de Integridad: No eliminar si ya está vinculada a un pesaje/lote industrial
+        # Restricción de Integridad: No eliminar si ya está vinculada a un lote (columna legacy o tabla lotes_origenes)
         query_check_lotes = "SELECT id FROM lotes WHERE idorigen = %s"
         en_uso = self.db.execute_query(query_check_lotes, (self.id_lote_seleccionado,))
+        if not en_uso:
+            try:
+                en_uso = self.db.execute_query(
+                    "SELECT id FROM lotes_origenes WHERE idorigen = %s",
+                    (self.id_lote_seleccionado,)
+                )
+            except Exception:
+                en_uso = None
         
         if en_uso:
             messagebox.showerror(
