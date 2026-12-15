@@ -23,7 +23,7 @@ except Exception:
 # =====================================================================
 # CONFIGURACIÓN DE ACTUALIZACIÓN AUTOMÁTICA (GITHUB PÚBLICO)
 # =====================================================================
-VERSION_LOCAL = "0.1.9"  # <-- Cambiá esto a mano en tu código cada vez que lances una versión
+VERSION_LOCAL = "0.2.0"  # <-- Cambiá esto a mano en tu código cada vez que lances una versión
 USER_GIT = "DanielMSAR"      # <-- Colocá tu usuario real de GitHub
 REPO_GIT = "Flowtrack"  # <-- Colocá el nombre exacto de tu repo
 
@@ -53,10 +53,10 @@ ARCHIVOS_SISTEMA = [
     "ctacte_pdf_generator.py",
     "prestamos_view.py",
     "prestamos_pdf_generator.py",
+    "backup_manager.py",
+    "backup_view.py",
     "crear_usuario.py",
-    "compilar_sistema.py",
-    "lotes_view copy.py",
-    "pesajes_view copy.py"
+    "compilar_sistema.py"
 ]
 
 def verificar_actualizaciones_al_inicio():

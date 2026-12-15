@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backup Automático y Google Drive - Manual FlowTrack</title>
+    <link rel="stylesheet" href="../estile.css">
+</head>
+<body>
+    <header>
+        <h1>Módulo: Backup Automático (Google Drive y Carpeta Local)</h1>
+        <p>Respaldo diario rotativo de la base de datos por día de la semana (Lunes.zip a Domingo.zip)</p>
+    </header>
+
+    <div class="container">
+        <a href="../index.html" class="btn-volver">← Volver al Índice</a>
+
+        <h2>1. Descripción General</h2>
+        <p>El módulo <strong>Backup / Drive</strong> (menú <strong>SISTEMA ➔ Backup / Drive</strong>) genera automáticamente una copia completa de toda la base de datos MySQL en formato SQL comprimido (<code>.zip</code>), sin necesidad de tener instalado <code>mysqldump</code>.</p>
+        <p>El respaldo utiliza un esquema de <strong>rotación semanal de 7 días</strong>: cada día se guarda con el nombre del día de la semana (<code>Lunes.zip</code>, <code>Martes.zip</code>, <code>Miercoles.zip</code>, <code>Jueves.zip</code>, <code>Viernes.zip</code>, <code>Sabado.zip</code> y <code>Domingo.zip</code>), sobrescribiendo la copia de la semana anterior para mantener siempre 7 puntos de restauración sin llenar el almacenamiento.</p>
+
+        <h2>2. Modos de Destino Disponibles</h2>
+        <ul>
+            <li><strong>Google Drive (Login OAuth directo):</strong> Conecta la cuenta de Google del usuario mediante el login oficial en el navegador y sube automáticamente el archivo del día dentro de una carpeta dedicada (por defecto <code>FlowTrack_Backups</code>), actualizándolo cada semana sin crear duplicados.</li>
+            <li><strong>Carpeta Local / Google Drive de Escritorio:</strong> Guarda el respaldo en cualquier carpeta del equipo (por ejemplo <code>G:\Mi unidad\FlowTrack_Backups</code> si ya utiliza Google Drive para Escritorio, OneDrive o un disco/pendrive externo). No requiere configuración en Google Cloud.</li>
+            <li><strong>Ambos:</strong> Guarda simultáneamente en la carpeta local y sube una copia a Google Drive.</li>
+        </ul>
+
+        <h2>3. Cómo Conectar Google Drive (OAuth 2.0)</h2>
+        <ol>
+            <li>Cargue por única vez el archivo <code>credentials.json</code> obtenido gratis desde <strong>Google Cloud Console</strong> (con la <em>Google Drive API</em> habilitada y credencial de tipo <em>App de escritorio</em>) usando el botón <strong>📂 Cargar JSON</strong>.</li>
+            <li>Presione <strong>🔐 Conectar con Google Drive</strong>. Se abrirá el navegador web para elegir su cuenta de Google y aceptar el permiso (el sistema solo accede a los archivos creados por FlowTrack).</li>
+            <li>Una vez conectado, verá el indicador <strong>🟢 Conectado</strong> con su dirección de email y el sistema renovará el acceso automáticamente en el futuro sin volver a pedir login.</li>
+        </ol>
+
+        <h2>4. Programación y Respaldo Manual</h2>
+        <ul>
+            <li><strong>Al iniciar sesión:</strong> Si está activado, cada día al abrir FlowTrack verifica si ya se realizó el respaldo de la fecha actual; si todavía no se hizo, lo ejecuta en segundo plano sin interrumpir el trabajo e informa el resultado en la barra inferior.</li>
+            <li><strong>Hora programada opcional:</strong> Si el sistema queda abierto todo el día, puede tildar la opción de hora programada (ej. <code>18:00 hs</code>) para disparar el respaldo automáticamente a partir de esa hora.</li>
+            <li><strong>☁️ Hacer Backup Ahora:</strong> Permite ejecutar y probar el respaldo de inmediato en cualquier momento, consultando el resultado en la sección <strong>5. Historial Reciente de Respaldos</strong>.</li>
+        </ul>
+
+        <div class="nota-info">
+            <strong>💡 CONSEJO DE SEGURIDAD:</strong><br>
+            El archivo <code>.zip</code> contiene un archivo <code>.sql</code> estándar con estructura y datos completos de todas las tablas. Ante cualquier inconveniente, puede restaurarse directamente en MySQL/MariaDB o phpMyAdmin.
+        </div>
+    </div>
+</body>
+</html>

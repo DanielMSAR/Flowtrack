@@ -17,6 +17,9 @@ error_log.txt
 .vscode/
 .idea/
 
-# Backups
+# Backups y credenciales OAuth locales
 backups/
+token_gdrive.json
+credentials_gdrive.json
+backup_log.txt
 

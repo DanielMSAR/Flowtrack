@@ -16,8 +16,15 @@ from varios_view import VariosView
 from ctacteclientes_view import CtaCteClientesView
 from ctacteproveedores_view import CtaCteProveedoresView
 from prestamos_view import PrestamosProveedoresView
+from backup_view import BackupView
+from backup_manager import (
+    debe_ejecutar_backup_automatico,
+    ejecutar_backup_completo,
+    obtener_nombre_archivo_backup,
+)
 from PIL import Image
 import os
+import threading
 import webbrowser
 import subprocess
 
@@ -47,6 +54,15 @@ class MainView:
             font=("Arial", 14, "bold")
         )
         self.status_label.pack(side="left", padx=20, pady=10)
+
+        # Indicador discreto de estado del backup diario a la derecha de la barra inferior
+        self.backup_status_label = ctk.CTkLabel(
+            self.status_bar,
+            text="",
+            text_color="#e8f5e9",
+            font=("Arial", 12, "bold")
+        )
+        self.backup_status_label.pack(side="right", padx=20, pady=10)
 
         # 2. PANEL LATERAL (MENU) - ¡Ajustado a 280 de ancho!
         self.sidebar_frame = ctk.CTkFrame(self.main_container, width=230, fg_color="#d6e4f0", corner_radius=0)
@@ -79,6 +95,10 @@ class MainView:
         # Construir los botones del menú
         self.crear_menus()
         self._reorganizar_orden_menu()
+
+        # Programar verificación automática de backup diario (al inicio y cada 5 min mientras esté abierto)
+        self.root.after(2500, lambda: self._verificar_backup_automatico(por_inicio=True))
+        self.root.after(300000, self._ciclo_revision_backup)
 
     def _cargar_icono(self, nombre_archivo):
         """Carga una imagen PNG nativa de 35x35 píxeles de forma segura"""
@@ -165,6 +185,7 @@ class MainView:
         self.submenus["SISTEMA"] = ctk.CTkFrame(self.sidebar_frame, fg_color="transparent")
         
         opciones_sis = [
+            {"texto": "Backup / Drive", "icono": "actualizar.png"},
             {"texto": "Actualizar", "icono": "actualizar.png"},
             {"texto": "Usuarios", "icono": "usuario.png"}
         ]
@@ -298,6 +319,8 @@ class MainView:
             self.vista_ctacte_proveedores = CtaCteProveedoresView(self.content_frame, self.db)
         elif nombre_modulo == "Préstamos Art.":
             self.vista_prestamos = PrestamosProveedoresView(self.content_frame, self.db)
+        elif nombre_modulo == "Backup / Drive":
+            self.vista_backup = BackupView(self.content_frame, self.db)
         else:
             # Mensaje temporal para los módulos que aún no creamos
             self.welcome_label = ctk.CTkLabel(
@@ -324,3 +347,44 @@ class MainView:
                 )
         except Exception as e:
             messagebox.showerror("Error", f"No se pudo desplegar el manual de usuario:\n{e}")
+
+    def _ciclo_revision_backup(self):
+        """Revisa periódicamente (cada 5 min) si llegó la hora programada del backup diario."""
+        try:
+            if not self.root.winfo_exists():
+                return
+            self._verificar_backup_automatico(por_inicio=False)
+            self.root.after(300000, self._ciclo_revision_backup)
+        except Exception:
+            pass
+
+    def _verificar_backup_automatico(self, por_inicio=False):
+        if not debe_ejecutar_backup_automatico(por_inicio=por_inicio):
+            return
+
+        origen = "Auto-Inicio" if por_inicio else "Auto-Programado"
+        nombre_arch = obtener_nombre_archivo_backup()
+        self._actualizar_estado_backup(f"☁️ Respaldando BD ({nombre_arch})...", "#fff3cd")
+
+        def worker():
+            ok, msg = ejecutar_backup_completo(origen=origen)
+            if ok:
+                texto = f"☁️ Backup OK ({nombre_arch})"
+                color = "#d4edda"
+            else:
+                texto = "⚠️ Error en Backup (ver SISTEMA -> Backup / Drive)"
+                color = "#f8d7da"
+            try:
+                if self.root.winfo_exists():
+                    self.root.after(0, lambda: self._actualizar_estado_backup(texto, color))
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _actualizar_estado_backup(self, texto, color="#e8f5e9"):
+        try:
+            if self.backup_status_label.winfo_exists():
+                self.backup_status_label.configure(text=texto, text_color=color)
+        except Exception:
+            pass
